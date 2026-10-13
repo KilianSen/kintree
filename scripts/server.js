@@ -110,6 +110,17 @@ function findPerson(model, id) {
   return persons.find((x) => x && x.id === id) || persons.find((x) => x && Array.isArray(x.mergedFrom) && x.mergedFrom.includes(id)) || null;
 }
 
+// The person a suggested relative hangs on: someone in the model, or a relative who was suggested earlier
+// ("~" + the id of that input). If that input has been merged meanwhile, the person made from it.
+function findRef(model, id) {
+  const p = findPerson(model, id);
+  if (p) return p.id;
+  if (id.charAt(0) !== '~') return null;
+  const made = (Array.isArray(model.persons) ? model.persons : []).find((x) => x && (x.inputId === id.slice(1) || (Array.isArray(x.inputIds) && x.inputIds.includes(id.slice(1)))));
+  if (made) return made.id;
+  return readInputs().some((e) => e && e.type === 'relative' && e.id === id.slice(1)) ? id : null;
+}
+
 function appendInput(entry) {
   fs.mkdirSync(DATA, { recursive: true });
   fs.appendFileSync(INPUTS, JSON.stringify(entry) + '\n', 'utf8');
@@ -174,8 +185,8 @@ async function handle(req, res) {
     if (!b || typeof b !== 'object' || Array.isArray(b)) return fail(res, 400, 'Object expected');
     let model;
     try { model = readModel(); } catch { return fail(res, 500, 'Data model not readable'); }
-    const p = typeof b.person === 'string' ? findPerson(model, b.person) : null;
-    if (!p) return fail(res, 400, 'Unknown person');
+    const pid = typeof b.person === 'string' ? findRef(model, b.person) : null;
+    if (!pid) return fail(res, 400, 'Unknown person');
     if (typeof b.relation !== 'string' || !RELATIONS.includes(b.relation)) return fail(res, 400, 'Unknown relation');
     const part = (o, k) => clean(o && typeof o === 'object' ? o[k] : '', MAX_FIELD) || null;
     const name = { given: part(b.name, 'given'), surname: part(b.name, 'surname'), birthName: part(b.name, 'birthName') };
@@ -183,9 +194,25 @@ async function handle(req, res) {
     const LIVING = { yes: true, no: false, unknown: null };
     const living = b.living === undefined || b.living === null ? null : typeof b.living === 'boolean' ? b.living : LIVING[b.living];
     if (living === undefined) return fail(res, 400, 'living must be yes, no or unknown');
+    // How the new person is linked: the other parent of a child, the parents a sibling shares, married or not.
+    const given = (v) => v !== undefined && v !== null && v !== '';
+    let otherParent = null, shared = null, union = null;
+    if (b.relation === 'child' && given(b.otherParent)) {
+      const o = typeof b.otherParent === 'string' ? findRef(model, b.otherParent) : null;
+      if (!o || o === pid) return fail(res, 400, 'Unknown other parent');
+      otherParent = o;
+    }
+    if (b.relation === 'sibling') {
+      shared = given(b.shared) ? b.shared : 'both';
+      if (!['both', 'father', 'mother'].includes(shared)) return fail(res, 400, 'shared must be both, father or mother');
+    }
+    if (b.relation === 'partner') {
+      union = given(b.union) ? b.union : 'partnership';
+      if (!['marriage', 'partnership'].includes(union)) return fail(res, 400, 'union must be marriage or partnership');
+    }
     const entry = {
       id: newId(), type: 'relative', time: new Date().toISOString(), from: clean(b.from, MAX_NAME) || null, source: 'Family (web view)',
-      person: p.id, relation: b.relation, name, sex: b.sex === 'm' || b.sex === 'f' ? b.sex : null, living,
+      person: pid, relation: b.relation, otherParent, shared, union, name, sex: b.sex === 'm' || b.sex === 'f' ? b.sex : null, living,
       birth: { date: part(b.birth, 'date'), place: part(b.birth, 'place') },
       death: { date: part(b.death, 'date'), place: part(b.death, 'place') },
       note: clean(b.note, MAX_TEXT) || null,

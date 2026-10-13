@@ -189,8 +189,17 @@ A relative suggested in the view is a third kind of line:
 ```
 
 `person` is an existing person, `relation` says what the suggested relative is to them: `child`, `parent`,
-`partner` or `sibling`. `living` is `true`, `false` or `null` (not known). The line is a suggestion, not a
-record: the skill describes how to turn it into a person.
+`partner` or `sibling`. `living` is `true`, `false` or `null` (not known). Three more fields say how the
+new person hangs in the tree: `otherParent` (for a child: the id of the second parent, or `null`),
+`shared` (for a sibling: `both`, `father` or `mother`) and `union` (for a partner: `marriage` or
+`partnership`).
+
+`person` and `otherParent` may also be `"~" + <id of an earlier relative input>`: the family added someone
+and then, before anything was merged, that person's partner or children. Such a reference means "the
+person made from that input" – after merging, the person whose `inputId` is that id.
+
+The line is a suggestion, not a record: the skill describes how to turn it into a person. Until then the
+view draws it as a card marked "suggested" – a preview in the browser, nothing in the model.
 
 An input counts as merged as soon as its `id` appears as `inputId` in an answer, a hint or a person in the
 model. Never edit or shorten this file.

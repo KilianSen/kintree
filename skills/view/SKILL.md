@@ -20,8 +20,10 @@ If the file is missing, say so and offer `/kintree:init` – do not guess and do
 3. Open the browser at `http://127.0.0.1:4780/`: `open <url>` on macOS, `xdg-open <url>` on Linux,
    `start "" <url>` in Git Bash on Windows, `Start-Process <url>` in PowerShell.
 4. Tell the user in a few sentences: the address; that the tree is drawn around one person and ◎ on any
-   card puts that person in the centre (ancestors to the right, children and grandchildren to the left);
-   that answers, hints and relatives suggested in the view are merged with `/kintree:inputs`; that the
+   card puts that person in the centre (ancestors to the right, children and grandchildren to the left,
+   brothers and sisters of the centre person and of every ancestor next to them – "Side branches" above
+   the chart opens or folds those); that a relative added in the view shows up at once as a card marked
+   "suggested", and that answers, hints and those relatives are merged with `/kintree:inputs`; that the
    "Privacy" switch hides the details of living people when the tree is shown to others; that
    `/kintree:view stop` ends the server.
 

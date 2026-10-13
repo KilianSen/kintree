@@ -11,10 +11,14 @@
   const RELATIONS = [['child', 'Child'], ['parent', 'Parent'], ['partner', 'Partner'], ['sibling', 'Sibling']];
   const UNCERTAIN = 'uncertain';
   const CW = 216, CH = 80, GAP = 64, ROW = 96, TOP = 30;
+  const LANE = 19; // lines to children run nearer to the parent than the lines between an ancestor and their parents
   const NOW = new Date().getFullYear();
   const PRESUMED_DEAD_AGE = 110, ADULT_AGE = 18, MIN_PARENT_AGE = 12;
   const DESCENDANT_DEPTH = 2; // generations of descendants open by default
   const SIBLING_MAX = 6; // siblings shown before "more"
+  const SMALL_FAMILY = 40; // up to this many people every side branch is open by default
+  const SIDE = [['none', 'Off'], ['siblings', 'Siblings'], ['all', 'All']];
+  const PENDING_NOTE = 'suggested – not merged yet';
   const MORE = '~more';
 
   const recall = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -23,7 +27,8 @@
   const Z = {
     model: null, inputs: [], tab: 'tree', selected: null, lineages: new Set(), statuses: new Set(), search: '',
     onlyOpen: true, view: { x: 20, y: 10, k: 1 }, fitted: false, drafts: {},
-    focus: null, mode: 'family', open: {}, allSiblings: false, privacy: recall('kintree.privacy') === 'on',
+    focus: null, mode: 'family', open: {}, privacy: recall('kintree.privacy') === 'on',
+    side: ['none', 'siblings', 'all'].includes(recall('kintree.side')) ? recall('kintree.side') : null,
   };
   let P = {}; // persons by id (ids merged into another record lead to that record)
   let S = {}; // status definitions by id (from the model)
@@ -73,7 +78,7 @@
     return 'c-' + (COLORS.includes(d.color) ? d.color : 'grey') + ' l-' + (LINES.includes(d.line) ? d.line : 'solid') + (d.strong ? ' strong' : '');
   }
   const statusDef = (id) => (id === UNCERTAIN ? flag : S[id]);
-  const statusLabel = (id) => { const d = statusDef(id); return (d && d.label) || String(id); };
+  const statusLabel = (id) => { if (id === null || id === undefined) return 'suggested'; const d = statusDef(id); return (d && d.label) || String(id); };
   const badge = (id, text) => el('span', { class: 'badge ' + look(statusDef(id)) }, text || statusLabel(id));
   const mark = (kind, text) => el('span', { class: 'badge b-' + kind }, text);
   const lineageName = (id) => { const l = lineages.find((x) => x.id === id); return l ? l.name || l.id : null; };
@@ -106,6 +111,8 @@
       for (const q of m.questions) for (const a of q.answers || []) if (a.inputId) merged.add(a.inputId);
       for (const h of m.hints) if (h.inputId) merged.add(h.inputId);
       for (const p of m.persons) { if (p.inputId) merged.add(p.inputId); for (const i of list(p.inputIds)) merged.add(i); }
+      for (const p of m.persons) for (const i of [p.inputId, ...list(p.inputIds)]) if (i && !P['~' + i]) P['~' + i] = p; // people made from a suggestion keep answering to it
+      addPending(m);
       KIDS = {}; WED = {}; BIRTH_BOUND = {};
       for (const p of m.persons) for (const k of ['father', 'mother']) if (p[k] && P[p[k].id]) (KIDS[P[p[k].id].id] = KIDS[P[p[k].id].id] || []).push(p);
       for (const e of m.marriages) for (const pid of e.partners) if (P[pid]) (WED[P[pid].id] = WED[P[pid].id] || []).push(e);
@@ -118,6 +125,36 @@
       if (!quiet) toast('Data loaded');
     } catch (e) {
       toast('The data could not be loaded: ' + e.message, true);
+    }
+  }
+  // Relatives suggested in the view are shown at once, as clearly marked cards, before Claude has put them
+  // into the model. This is a preview in the browser only; nothing is written anywhere.
+  function addPending(m) {
+    for (const e of Z.inputs) {
+      if (!e || e.type !== 'relative' || merged.has(e.id) || !e.person || !P[e.person]) continue;
+      const x = P[e.person], n = e.name || {}, id = '~' + e.id;
+      const link = (to) => ({ id: to, status: null, citation: PENDING_NOTE });
+      const q = { id, pending: e, status: null, lineages: [], sex: e.sex === 'm' || e.sex === 'f' ? e.sex : null, living: e.living === true ? true : e.living === false ? false : null,
+        name: { display: [n.given, n.surname].filter(Boolean).join(' ') || '(no name)', given: String(n.given || ''), surname: String(n.surname || ''), birthName: String(n.birthName || '') } };
+      for (const [k, v] of [['birth', e.birth], ['death', e.death]]) if (v && (v.date || v.place)) q[k] = { value: String(v.date || '?'), place: v.place ? String(v.place) : undefined, status: null, citation: PENDING_NOTE };
+      if (e.relation === 'child') {
+        const o = e.otherParent && P[e.otherParent] ? P[e.otherParent] : null;
+        const role = x.sex === 'f' ? 'mother' : x.sex === 'm' ? 'father' : o && o.sex === 'm' ? 'mother' : 'father';
+        q[role] = link(x.id);
+        if (o && o.id !== x.id) q[role === 'father' ? 'mother' : 'father'] = link(o.id);
+      } else if (e.relation === 'sibling') {
+        const roles = e.shared === 'father' || e.shared === 'mother' ? [e.shared] : ['father', 'mother'];
+        for (const r of roles) if (x[r] && P[x[r].id]) q[r] = link(P[x[r].id].id);
+        if (!q.father && !q.mother) m.relationships.push({ id: '~r' + e.id, type: 'siblings', persons: [x.id, id], status: null, citation: PENDING_NOTE });
+      } else if (e.relation === 'partner') {
+        m.marriages.push({ id: '~m' + e.id, partners: [x.id, id], type: e.union === 'marriage' ? 'marriage' : 'partnership', status: null, citation: PENDING_NOTE });
+      } else if (e.relation === 'parent') {
+        const role = q.sex === 'f' ? 'mother' : q.sex === 'm' ? 'father' : !x.father ? 'father' : 'mother';
+        if (x[role]) continue; // that parent is already recorded: Claude has to ask, nothing is previewed
+        x[role] = link(id);
+      } else continue;
+      m.persons.push(q);
+      P[id] = q;
     }
   }
   async function post(route, data) {
@@ -388,7 +425,6 @@
     Z.selected = Z.focus;
     Z.tab = 'tree';
     Z.fitted = false;
-    Z.allSiblings = false;
     $('detail').classList.remove('open');
     drawAll();
   }
@@ -397,103 +433,197 @@
   // ---------- tree ----------
   // One person is the focus. Ancestors run to the right, descendants to the left; partners sit below the
   // person they belong to, siblings of the focus above it. Any card can become the new focus.
-  let nodes = [], links = [], bounds = null, focusNode = null;
+  let nodes = [], links = [], bounds = null, focusNode = null, sideIds = new Set();
   const focusId = () => (Z.focus && P[Z.focus] ? Z.focus : Z.model.meta.root && P[Z.model.meta.root] ? P[Z.model.meta.root].id : null);
   const nodeOpen = (kind, id, depth) => { const o = Z.open[kind + ':' + id]; return o !== undefined ? o : kind === 'a' ? true : depth < DESCENDANT_DEPTH; };
   const linkStatus = (child, parent) => { for (const k of ['father', 'mother']) if (parentId(child, k) === parent) return child[k].status; return null; };
+  // Side branches: the siblings of the centre person and of every ancestor, and the families of those
+  // siblings. "all" opens both, "siblings" shows the siblings with their families folded, "none" folds
+  // everything. Without a choice by the user a small family is shown in full.
+  const sideMode = () => Z.side || (Z.model.persons.filter((p) => p.role !== 'context' && !p.pending).length <= SMALL_FAMILY ? 'all' : 'siblings');
+  const branchOpen = (id) => { const o = Z.open['b:' + id]; return o !== undefined ? o : sideMode() !== 'none'; };
+  const unitOpen = (id, depth, side) => { const o = Z.open['d:' + id]; return o !== undefined ? o : side ? sideMode() === 'all' : depth < DESCENDANT_DEPTH; };
+  // The centre person and all their ancestors, whether currently drawn or not.
+  function mainLine(fid) {
+    const via = new Map([[fid, null]]); // ancestor -> the child through whom the line runs
+    const queue = [fid];
+    while (queue.length) {
+      const x = queue.shift();
+      for (const r of ['father', 'mother']) { const y = parentId(P[x], r); if (y && !via.has(y)) { via.set(y, x); queue.push(y); } }
+    }
+    return via;
+  }
 
   function layoutTree() {
-    nodes = []; links = [];
+    nodes = []; links = []; sideIds = new Set();
     const fid = focusId();
     const mode = Z.mode;
+    const main = mainLine(fid);
     const first = {}; // person id -> first card; later cards for the same person only point to it
     const add = (k) => { if (P[k.id]) { if (first[k.id]) k.repeat = true; else first[k.id] = k; } nodes.push(k); return k; };
 
-    // ancestors (and candidates for an unknown parent)
-    let leaf = 0;
+    // A unit is a person with their partners below them and the children of each couple to the left.
+    // Where lines converge (cousins marrying, two siblings marrying two siblings) a person or a child could
+    // come up twice: everyone is laid out once, later occurrences become "same person" cards.
+    const walked = new Set(), claimed = new Set();
+    const measure = (id, depth, side) => {
+      const again = walked.has(id);
+      walked.add(id);
+      let groups = again ? [{ partner: null, marriage: null, kids: [] }] : familyGroups(id);
+      for (const g of groups) g.kids = g.kids.filter((c) => !claimed.has(c.id));
+      const n = groups.reduce((s, g) => s + g.kids.length, 0), partners = groups.length - 1;
+      const has = side ? n + partners > 0 : n > 0;
+      const open = has && unitOpen(id, depth, side);
+      if (side && !open) groups = [{ partner: null, marriage: null, kids: [] }]; // a folded side branch hides the partners too
+      else for (const g of groups) if (g.partner) walked.add(g.partner);
+      if (open) for (const g of groups) for (const c of g.kids) claimed.add(c.id);
+      let h = 0;
+      for (const g of groups) { g.units = open ? g.kids.map((c) => measure(c.id, depth + 1, side)) : []; g.h = Math.max(ROW, g.units.reduce((s, u) => s + u.h, 0)); h += g.h; }
+      if (side) sideIds.add(id);
+      return { id, depth, groups, n, partners, has, open, h, again, side };
+    };
+    let low = 0; // lowest generation a unit reaches while it is placed
+    const assign = (u, top, base, make) => {
+      let cursor = top, me = null, prev = null;
+      const gen = base - u.depth;
+      low = Math.min(low, gen);
+      for (const g of u.groups) {
+        const y = cursor + (g.h - ROW) / 2;
+        let k;
+        if (g.partner === null) {
+          k = u.depth === 0 ? make(y) : add({ id: u.id, gen, kind: 'descendant', y });
+          if (u.again) k.repeat = true;
+          if (u.has) k.down = { key: 'd:' + u.id, open: u.open, n: u.n, partners: u.side ? u.partners : 0 };
+          me = k;
+        } else {
+          k = add({ id: g.partner, gen, kind: 'partner', y, of: u.id, marriage: g.marriage });
+          links.push({ kind: 'pair', from: prev, to: k, marriage: g.marriage });
+        }
+        prev = k;
+        let cc = cursor;
+        for (const cu of g.units) {
+          const child = assign(cu, cc, base);
+          links.push({ kind: 'child', from: k, to: child, status: linkStatus(P[cu.id], g.partner === null ? u.id : g.partner) || linkStatus(P[cu.id], u.id) });
+          cc += cu.h;
+        }
+        cursor += g.h;
+      }
+      return me;
+    };
+    // The centre person's own unit is measured first, so that their children belong to them.
+    const own = mode !== 'ancestors' ? measure(fid, 0, false) : null;
+
+    // Ancestors (and candidates for an unknown parent). Every block of rows belongs to one family: the
+    // father's ancestors, then the children of the couple – the ancestor among them, each sibling with their
+    // own unit – then the mother's ancestors. Rows are handed out once, so nothing can overlap.
+    let cur = 0;
     const up = (id, gen, status) => {
       const p = P[id];
       const k = add({ id, gen, kind: !p ? 'candidate' : gen === 0 ? 'focus' : 'ancestor', parents: [] });
       if (gen > 0) k.inStatus = status;
+      k.reach = gen;
+      const found = [];
+      let open = false;
       if (p && !k.repeat && mode !== 'descendants') {
-        const found = [];
         for (const role of ['father', 'mother']) { const pid = parentId(p, role); if (pid) found.push([pid, p[role].status]); }
         for (const c of candidatesFor(id)) if (candidateApplies(c, p)) found.push([c.id, null]);
-        if (found.length) {
-          const open = nodeOpen('a', id, gen);
-          k.up = { key: 'a:' + id, open, n: found.length };
-          if (open) for (const [pid, st] of found) { const q = up(pid, gen + 1, st); k.parents.push(q); links.push({ kind: 'parent', from: k, to: q, status: st }); }
+        if (found.length) { open = nodeOpen('a', id, gen); k.up = { key: 'a:' + id, open, n: found.length }; }
+      }
+      const before = [], after = [];
+      let more = null;
+      if (p && !k.repeat && mode === 'family') {
+        const sibs = siblingsOf(id).filter((s) => !main.has(s.person.id));
+        if (sibs.length) {
+          const o = branchOpen(id);
+          k.side = { key: 'b:' + id, open: o, n: sibs.length };
+          if (o) {
+            const capped = sibs.length > SIBLING_MAX + 1, all = !!Z.open['m:' + id];
+            const shown = capped && !all ? sibs.slice(0, SIBLING_MAX) : sibs;
+            if (capped) more = { n: sibs.length - shown.length };
+            const mine = birthYear(p);
+            for (const s of shown) { const y = birthYear(s.person); (mine !== null && y !== null && y < mine ? before : after).push(s); }
+          }
         }
       }
-      k.y = k.parents.length ? (k.parents[0].y + k.parents[k.parents.length - 1].y) / 2 : leaf++ * ROW;
+      const unit = gen === 0 ? own : null;
+      let parentReach = Infinity;
+      const parent = (i) => {
+        const [pid, st] = found[i];
+        const q = up(pid, gen + 1, st);
+        k.parents.push(q);
+        links.push({ kind: 'parent', from: k, to: q, status: st });
+        parentReach = Math.min(parentReach, q.reach);
+      };
+      const sibling = (s) => {
+        const u = measure(s.person.id, 0, true);
+        low = gen;
+        const half = s.kind === 'half';
+        const node = assign(u, cur, gen, (y) => add({ id: s.person.id, gen, kind: 'sibling', sib: s, anchor: id, y }));
+        cur += u.h;
+        k.reach = Math.min(k.reach, low);
+        links.push({ kind: 'sibling', from: node, to: k, status: s.via || null, stated: s.kind === 'stated', half });
+      };
+      const self = () => {
+        if (unit) { low = gen; assign(unit, cur, gen, (y) => { k.y = y; return k; }); cur += unit.h; k.reach = Math.min(k.reach, low); } else { k.y = cur; cur += ROW; }
+      };
+      const n = open ? found.length : 0;
+      if (n) parent(0);
+      if (before.length || after.length || more || (unit && (unit.h > ROW || unit.has))) {
+        before.forEach(sibling);
+        self();
+        after.forEach(sibling);
+        if (more) { add({ id: MORE, gen, kind: 'more', n: more.n, anchor: id, y: cur }); cur += ROW; }
+        for (let i = 1; i < n; i++) parent(i);
+      } else if (n && parentReach <= gen) {
+        // something in the first parent's block reaches this column: take a row of our own
+        self();
+        for (let i = 1; i < n; i++) parent(i);
+      } else {
+        for (let i = 1; i < n; i++) parent(i);
+        if (!n || parentReach <= gen) self();
+        else k.y = (k.parents[0].y + k.parents[n - 1].y) / 2;
+      }
+      k.reach = Math.min(k.reach, parentReach);
       return k;
     };
-    const F = up(fid, 0, null);
-    focusNode = F;
-
-    // descendants: each person with their partners below them and the children of each couple to the left
-    if (mode !== 'ancestors') {
-      // Where lines converge (cousins marrying, two siblings marrying two siblings) a person or a child could
-      // come up twice: everyone is laid out once, later occurrences become "same person" cards.
-      const walked = new Set(), claimed = new Set();
-      const measure = (id, depth) => {
-        const again = walked.has(id);
-        walked.add(id);
-        const groups = again ? [{ partner: null, marriage: null, kids: [] }] : familyGroups(id);
-        for (const g of groups) { g.kids = g.kids.filter((c) => !claimed.has(c.id)); if (g.partner) walked.add(g.partner); }
-        const n = groups.reduce((s, g) => s + g.kids.length, 0);
-        const open = n > 0 && nodeOpen('d', id, depth);
-        if (open) for (const g of groups) for (const c of g.kids) claimed.add(c.id);
-        let h = 0;
-        for (const g of groups) { g.units = open ? g.kids.map((c) => measure(c.id, depth + 1)) : []; g.h = Math.max(ROW, g.units.reduce((s, u) => s + u.h, 0)); h += g.h; }
-        return { id, depth, groups, n, open, h, again };
-      };
-      const assign = (u, top) => {
-        let cursor = top, me = null, prev = null;
-        for (const g of u.groups) {
-          const y = cursor + (g.h - ROW) / 2;
-          let k;
-          if (g.partner === null) {
-            k = u.depth === 0 ? F : add({ id: u.id, gen: -u.depth, kind: 'descendant', y });
-            if (u.again) k.repeat = true;
-            if (u.n) k.down = { key: 'd:' + u.id, open: u.open, n: u.n };
-            me = k;
-          } else {
-            k = add({ id: g.partner, gen: -u.depth, kind: 'partner', y, of: u.id, marriage: g.marriage });
-            links.push({ kind: 'pair', from: prev, to: k, marriage: g.marriage });
-          }
-          prev = k;
-          let cc = cursor;
-          for (const cu of g.units) {
-            const child = assign(cu, cc);
-            links.push({ kind: 'child', from: k, to: child, status: linkStatus(P[cu.id], g.partner === null ? u.id : g.partner) || linkStatus(P[cu.id], u.id) });
-            cc += cu.h;
-          }
-          cursor += g.h;
-        }
-        return me;
-      };
-      const U = measure(fid, 0);
-      assign(U, F.y - (U.groups[0].h - ROW) / 2);
-    }
-
-    // siblings of the focus, stacked above it
-    if (mode === 'family') {
-      const sibs = siblingsOf(fid);
-      const shown = Z.allSiblings ? sibs : sibs.slice(0, SIBLING_MAX);
-      const items = shown.map((s) => ({ id: s.person.id, gen: 0, kind: 'sibling', sib: s }));
-      if (sibs.length > SIBLING_MAX) items.push({ id: MORE, gen: 0, kind: 'more', n: sibs.length - shown.length });
-      items.forEach((k, i) => {
-        k.y = F.y - (items.length - i) * ROW;
-        add(k);
-        if (k.kind === 'sibling') links.push({ kind: 'sibling', from: k, to: F, status: k.sib.via || null, stated: k.sib.kind === 'stated' });
-      });
-    }
+    focusNode = up(fid, 0, null);
 
     const minGen = Math.min(...nodes.map((k) => k.gen)), maxGen = Math.max(...nodes.map((k) => k.gen));
     const minY = Math.min(...nodes.map((k) => k.y));
     for (const k of nodes) { k.x = (k.gen - minGen) * (CW + GAP); k.y = k.y - minY + TOP; k.first = first[k.id]; }
     bounds = { minGen, maxGen, width: (maxGen - minGen + 1) * (CW + GAP) - GAP, height: Math.max(...nodes.map((k) => k.y)) + ROW };
+  }
+
+  // Opens whatever is folded between the chart and a person: the ancestors up to the family they belong to,
+  // that family's siblings, and the units down to them. False if the person has no place on this chart.
+  function reveal(id) {
+    const fid = focusId();
+    if (!fid || !P[id]) return false;
+    const main = mainLine(fid);
+    const done = (anchor, keys) => {
+      for (let a = main.get(anchor); a; a = main.get(a)) Z.open['a:' + a] = true;
+      for (const k of keys) Z.open[k] = true;
+      Z.mode = 'family';
+      return true;
+    };
+    const group = (anchor) => { Z.open['b:' + anchor] = true; Z.open['m:' + anchor] = true; };
+    const seen = new Set([id]);
+    const queue = [{ x: id, keys: [], via: 'start' }];
+    while (queue.length) {
+      const { x, keys, via } = queue.shift();
+      if (x === fid) return done(x, keys);
+      if (main.has(x)) {
+        if (via === 'partner') continue; // a further partner of an ancestor has no card of their own
+        if (via === 'child') for (const c of childrenOf(x)) if (main.has(c.id)) group(c.id);
+        return done(x, keys);
+      }
+      for (const s of siblingsOf(x)) if (s.kind === 'stated' && main.has(s.person.id)) { group(s.person.id); return done(s.person.id, keys); }
+      const next = [];
+      for (const r of ['father', 'mother']) { const y = parentId(P[x], r); if (y) next.push({ x: y, keys: [...keys, 'd:' + y], via: 'child' }); }
+      for (const o of partnersOf(x)) next.push({ x: o.id, keys: [...keys, 'd:' + o.id], via: 'partner' });
+      for (const q of next) if (!seen.has(q.x)) { seen.add(q.x); queue.push(q); }
+    }
+    return false;
   }
   function generationName(g) {
     if (g === 0) return 'Centre';
@@ -542,6 +672,15 @@
     const bar = el('div', { class: 'treebar' });
     for (const [id, name] of MODES) bar.append(el('button', { type: 'button', class: 'chip', 'data-mode': id, 'aria-pressed': String(Z.mode === id), on: { click: () => { Z.mode = id; Z.fitted = false; drawArea(); } } }, name));
     bar.append(el('span', { class: 'centre-name', id: 'centre-name' }, 'Centre: ' + shownName(P[fid])));
+    if (Z.mode === 'family') {
+      const now = sideMode();
+      bar.append(el('span', { class: 'group', title: 'Siblings of the centre person and of every ancestor, with their partners and descendants' }, 'Side branches:'));
+      for (const [id, name] of SIDE) bar.append(el('button', { type: 'button', class: 'chip', 'data-side': id, 'aria-pressed': String(now === id), title: id === 'none' ? 'Only the direct line; siblings open from the button below a card' : id === 'siblings' ? 'Siblings shown, their families folded' : 'Siblings with their partners and descendants', on: { click: () => {
+        Z.side = id; remember('kintree.side', id);
+        for (const k of Object.keys(Z.open)) if (k.startsWith('b:') || k.startsWith('m:') || (k.startsWith('d:') && sideIds.has(k.slice(2)))) delete Z.open[k];
+        Z.fitted = false; drawArea();
+      } } }, name));
+    }
     if (root && fid !== root) bar.append(el('button', { type: 'button', class: 'chip', 'data-to-root': true, on: { click: () => recentre(root) } }, 'Back to ' + shownName(P[root])));
     return bar;
   }
@@ -576,9 +715,9 @@
     for (const l of links) {
       const a = l.from, b = l.to;
       if (l.kind === 'parent') line(`M ${a.x + CW} ${mid(a)} H ${a.x + CW + GAP / 2} V ${mid(b)} H ${b.x}`, l.status === null ? 'candidate' : look(S[l.status]));
-      else if (l.kind === 'child') line(`M ${a.x} ${mid(a)} H ${a.x - GAP / 2} V ${mid(b)} H ${b.x + CW}`, look(S[l.status]));
+      else if (l.kind === 'child') line(`M ${a.x} ${mid(a)} H ${a.x - LANE} V ${mid(b)} H ${b.x + CW}`, look(S[l.status]) + (P[b.id] && P[b.id].pending ? ' pending' : ''));
       else if (l.kind === 'pair') line(`M ${a.x + 22} ${a.y + CH} V ${b.y}`, 'pair' + (l.marriage && l.marriage.type !== 'partnership' ? '' : ' loose'));
-      else if (l.kind === 'sibling') line(`M ${a.x + CW} ${mid(a)} H ${a.x + CW + GAP / 2} V ${mid(b)}` + (b.parents.length ? '' : ` H ${b.x + CW}`), l.stated ? 'stated' : look(S[l.status]));
+      else if (l.kind === 'sibling') line(`M ${a.x + CW} ${mid(a)} H ${a.x + CW + GAP / 2} V ${mid(b)}` + (b.parents.length ? '' : ` H ${b.x + CW}`), l.stated ? 'stated' : look(S[l.status]) + (l.half ? ' half' : '') + (P[a.id] && P[a.id].pending ? ' pending' : ''));
     }
     const q = norm(Z.search.trim());
     for (const k of nodes) {
@@ -594,14 +733,22 @@
       }
       world.append(card(k, q));
       const toggle = (t, x, word) => {
-        const label = t.open ? 'Hide ' + word : 'Show ' + t.n + ' ' + word;
+        const label = t.open ? 'Hide ' + word : 'Show ' + word;
         const b = el('button', { type: 'button', class: 'toggle', 'data-toggle': t.key, 'aria-expanded': String(t.open), title: label, 'aria-label': label, on: { click: () => { Z.open[t.key] = !t.open; drawArea(); } } }, t.open ? '−' : '+');
         b.style.left = x - 11 + 'px';
         b.style.top = mid(k) - 11 + 'px';
         world.append(b);
       };
-      if (k.up) toggle(k.up, k.x + CW, k.up.n === 1 ? 'parent' : 'parents');
-      if (k.down) toggle(k.down, k.x, k.down.n === 1 ? 'child' : 'children');
+      const count = (n, one, many) => (n ? n + ' ' + (n === 1 ? one : many) : '');
+      if (k.up) toggle(k.up, k.x + CW, count(k.up.n, 'parent', 'parents'));
+      if (k.down) toggle(k.down, k.x, [count(k.down.partners, 'partner', 'partners'), count(k.down.n, 'child', 'children')].filter(Boolean).join(' and '));
+      if (k.side) {
+        const t = k.side, word = count(t.n, 'sibling', 'siblings');
+        const b = el('button', { type: 'button', class: 'toggle side', 'data-toggle': t.key, 'aria-expanded': String(t.open), title: (t.open ? 'Hide ' : 'Show ') + word, on: { click: () => { Z.open[t.key] = !t.open; drawArea(); } } }, t.open ? '− siblings' : '+ ' + word);
+        b.style.left = k.x + 40 + 'px';
+        b.style.top = k.y + CH - 9 + 'px';
+        world.append(b);
+      }
     }
     canvas.append(world);
     f.append(canvas, treeBar(), el('div', { class: 'zoom' },
@@ -609,6 +756,7 @@
       el('button', { type: 'button', title: 'Zoom out', 'aria-label': 'Zoom out', on: { click: () => zoom(0.8) } }, '−'),
       el('button', { type: 'button', title: 'Show the whole chart', on: { click: () => { const a = fitAll(); if (a) { Z.view = { k: a.k, x: a.x, y: a.y }; applyView(); } } } }, 'All'),
       el('button', { type: 'button', title: 'Go to the centre person', on: { click: () => { Z.view.k = 1; centerOn(focusNode.id); } } }, 'Centre')));
+    canvas.style.top = Math.max(38, f.querySelector('.treebar').offsetHeight + 12) + 'px'; // the bar wraps on narrow screens
     panAndZoom(canvas);
     if (!Z.fitted) { fit(); Z.fitted = true; } else applyView();
   }
@@ -622,7 +770,7 @@
   function card(k, q) {
     const c = candidateEntry(k.id);
     if (k.kind === 'more') {
-      const d = el('div', { class: 'card more', 'data-id': MORE, role: 'button', tabindex: '0' },
+      const d = el('div', { class: 'card more', 'data-id': MORE, 'data-anchor': k.anchor, role: 'button', tabindex: '0' },
         el('div', { class: 'name' }, k.n ? `+ ${k.n} more sibling${k.n === 1 ? '' : 's'}` : 'Show fewer siblings'),
         el('div', { class: 'line' }, 'tap to ' + (k.n ? 'show them' : 'collapse')));
       place(d, k);
@@ -652,15 +800,21 @@
     const hints = hide ? 0 : modelHints(p.id).length + newHints(p.id).length;
     const marriages = partnersOf(p.id).length;
     const tags = el('div', { class: 'tags' });
+    const half = k.kind === 'sibling' && k.sib.kind === 'half';
+    if (half) tags.append(el('span', { class: 'tag', title: 'half-sibling: one parent in common' }, '½'));
+    if (p.pending) tags.append(el('span', { class: 'tag pending', title: 'Suggested in the view. Claude adds this person to the family data with /kintree:inputs.' }, 'suggested'));
     if (livingTag(p)) tags.append(el('span', { class: 'tag' }, livingTag(p)));
     if (marriages > 1 && k.kind !== 'focus' && k.kind !== 'descendant') tags.append(el('span', { class: 'tag', title: marriages + ' partners' }, marriages + ' partners'));
     if (hints) tags.append(el('span', { class: 'tag', title: hints + ' hint(s)' }, '✎ ' + hints));
     if (open) tags.append(el('span', { class: 'tag question', title: open + ' open question(s)' }, '? ' + open));
     const cls = ['card', look(S[p.status]), 'k-' + k.kind];
     if (Z.selected === p.id) cls.push('selected');
+    if (half) cls.push('half');
+    if (p.pending) cls.push('pending');
     if (!matches(p)) cls.push('dimmed');
     if (q && searchHits(p, q)) cls.push('hit');
-    const note = k.kind === 'partner' ? partnerNote(k) : k.kind === 'sibling' ? (k.sib.kind === 'half' ? 'half-sibling' : 'sibling') : '';
+    const of = k.kind === 'sibling' && k.anchor !== focusId() && P[k.anchor] ? ' of ' + (hidden(P[k.anchor]) ? shownName(P[k.anchor]) : String(P[k.anchor].name.given || fullName(P[k.anchor]))) : '';
+    const note = k.kind === 'partner' ? partnerNote(k) : k.kind === 'sibling' ? (half ? 'half-sibling' : 'sibling') + of : '';
     const d = el('div', { class: cls.join(' '), 'data-id': p.id, role: 'button', tabindex: '0', title: shownName(p) + ' – ' + relationLabel(p) },
       el('div', { class: 'name' }, shownName(p)),
       el('div', { class: 'line' }, [bornAs(p), lifeLine(p)].filter(Boolean).join(' · ') || (hide ? 'details hidden' : ' ')),
@@ -675,7 +829,7 @@
     const f = target && target.closest ? target.closest('[data-focus]') : null;
     if (f) return recentre(f.dataset.focus);
     const id = cardEl.dataset.id;
-    if (id === MORE) { Z.allSiblings = !Z.allSiblings; drawArea(); return; }
+    if (id === MORE) { const key = 'm:' + cardEl.dataset.anchor; Z.open[key] = !Z.open[key]; drawArea(); return; }
     select(id, cardEl.dataset.repeat === 'true');
   }
   function place(d, k) {
@@ -768,12 +922,36 @@
   const answerForm = (q, where) => form(where + ':question:' + q.id, 'Write your answer …', 'Save answer', (text, from) => post('/api/answer', { question: q.id, text, from }));
   const hintForm = (pid, where) => form(where + ':hint:' + (pid || 'general'), pid ? 'What do you know about this person? (dates, places, stories, where papers are kept …)' : 'General hint (about a place, a house, old papers …)', 'Save hint', (text, from) => post('/api/hint', { person: pid || null, text, from }));
 
-  // Suggest a relative of an existing person. It is saved as an input; Claude adds the person after checking.
+  // Add a relative of an existing person. It is saved as an input and previewed as a "suggested" card; Claude adds the person to the model after checking.
   function relativeForm(p) {
     const key = (f) => 'relative:' + p.id + ':' + f;
     const field = (f, label, max) => { const i = drafted(el('input', { type: 'text', maxlength: String(max || 120), 'aria-label': label, placeholder: label, 'data-field': f }), key(f)); return i; };
     const choice = (f, label, options) => { const s = el('select', { 'aria-label': label, 'data-field': f }, options.map(([v, t]) => el('option', { value: v }, t))); return drafted(s, key(f)); };
     const relation = choice('relation', 'Relation to ' + shownName(p), RELATIONS.map(([v, t]) => [v, t + ' of ' + shownName(p)]));
+    // How the new person hangs in the tree: the other parent of a child, which parents a sibling shares,
+    // whether partners are married. Without it a child would get one parent only and show up as a half-sibling.
+    const link = el('select', { 'aria-label': 'How they are linked', 'data-field': 'link', 'data-draft': key('link') });
+    const known = ['father', 'mother'].map((k) => [k, parentId(p, k)]).filter(([, id]) => id && P[id]);
+    const linkOptions = () => {
+      if (relation.value === 'child') {
+        const others = partnersOf(p.id).filter((x) => P[x.id]);
+        return [...others.map((x) => ['parent:' + x.id, 'Other parent: ' + shownName(P[x.id])]), ['', others.length ? 'Other parent: someone else, or not known' : 'Other parent: not in the tree yet']];
+      }
+      if (relation.value === 'sibling') {
+        return [['both', known.length ? 'Same parents as ' + shownName(p) + ' (' + known.map(([, id]) => shownName(P[id])).join(' and ') + ')' : 'Same parents as ' + shownName(p)],
+          ...known.map(([k, id]) => [k, 'Half-sibling: shares only the ' + k + ', ' + shownName(P[id])])];
+      }
+      if (relation.value === 'partner') return [['partnership', 'Not married, or not known'], ['marriage', 'Married']];
+      return [];
+    };
+    const fillLink = (keep) => {
+      const options = linkOptions();
+      link.replaceChildren(...options.map(([v, t]) => el('option', { value: v }, t)));
+      link.hidden = !options.length;
+      if (keep !== undefined && options.some(([v]) => v === keep)) link.value = keep;
+    };
+    fillLink(Z.drafts[key('link')]);
+    relation.addEventListener('change', () => { fillLink(); Z.drafts[key('link')] = link.value; });
     const given = field('given', 'First name(s)'), surname = field('surname', 'Surname'), birthName = field('birthName', 'Surname at birth, if different');
     const sex = choice('sex', 'Sex', [['', 'Sex: not stated'], ['f', 'female'], ['m', 'male']]);
     const living = choice('living', 'Living?', [['unknown', 'Living: not known'], ['yes', 'Living: yes'], ['no', 'Living: no']]);
@@ -781,32 +959,37 @@
     const died = field('died', 'Died (date or year)'), diedPlace = field('diedPlace', 'Place of death');
     const note = drafted(el('textarea', { maxlength: '5000', placeholder: 'Anything else: other parent, marriage, where this is known from …', 'aria-label': 'Note' }), key('note'));
     const from = fromField();
-    const b = el('button', { type: 'submit', class: 'primary' }, 'Suggest this relative');
+    const b = el('button', { type: 'submit', class: 'primary' }, 'Add this relative');
     const f = el('form', { class: 'form relative-form', 'data-relative-form': p.id, on: { submit: async (e) => {
       e.preventDefault();
       if (!given.value.trim() && !surname.value.trim()) { toast('Please give at least a first name or a surname.', true); return; }
       b.disabled = true;
       try {
         remember('kintree.from', from.value.trim());
-        await post('/api/relative', {
+        const done = await post('/api/relative', {
           person: p.id, relation: relation.value, name: { given: given.value, surname: surname.value, birthName: birthName.value }, sex: sex.value || null, living: living.value,
           birth: { date: born.value, place: bornPlace.value }, death: { date: died.value, place: diedPlace.value }, note: note.value, from: from.value.trim(),
+          otherParent: relation.value === 'child' && link.value.startsWith('parent:') ? link.value.slice(7) : null,
+          shared: relation.value === 'sibling' ? link.value : null,
+          union: relation.value === 'partner' ? link.value : null,
         });
-        e.target.reset();
-        e.target.parentNode.open = false;
-        for (const k of Object.keys(Z.drafts)) if (k.startsWith('relative:' + p.id + ':') || k === 'fold:relative:' + p.id) delete Z.drafts[k];
-        toast('Saved – the person appears in the tree once Claude has checked the entry.');
+        // Keep the form open with relation, link, surname and living as they are, so that the next brother
+        // or sister is a first name and a date away.
+        for (const t of [given, birthName, born, bornPlace, died, diedPlace, note, sex]) t.value = '';
+        toast('Saved – shown as “suggested”. Add the next one, or run /kintree:inputs so that Claude puts them into the family data.');
         await load(true);
+        // make sure the new card is not folded away
+        const made = done && done.saved ? '~' + done.saved.id : null;
+        if (made && P[made] && Z.tab === 'tree' && !nodes.some((k) => k.id === made) && reveal(made)) drawArea();
       } catch (err) {
         toast('Not saved: ' + err.message, true);
         b.disabled = false;
       }
     } } },
-      relation, el('div', { class: 'row' }, given, surname), birthName, el('div', { class: 'row' }, sex, living),
+      relation, link, el('div', { class: 'row' }, given, surname), birthName, el('div', { class: 'row' }, sex, living),
       el('div', { class: 'row' }, born, bornPlace), el('div', { class: 'row' }, died, diedPlace), note,
-      el('p', { class: 'sub small' }, 'For living people enter only what they are happy to share. For children under 18: first name and year of birth at most.'),
       el('div', { class: 'row' }, from, b));
-    const fold = el('details', { class: 'panel fold', 'data-fold': 'relative:' + p.id }, el('summary', {}, 'Suggest a relative of ' + shownName(p)), f);
+    const fold = el('details', { class: 'panel fold', 'data-fold': 'relative:' + p.id }, el('summary', {}, 'Add a relative of ' + shownName(p)), f);
     fold.open = !!Z.drafts['fold:relative:' + p.id];
     return fold;
   }
@@ -822,6 +1005,9 @@
     if (b.date || b.place) parts.push('b. ' + [b.date, b.place].filter(Boolean).join(' '));
     if (d.date || d.place) parts.push('d. ' + [d.date, d.place].filter(Boolean).join(' '));
     parts.push('living: ' + (e.living === true ? 'yes' : e.living === false ? 'no' : 'not known'));
+    if (e.relation === 'child') parts.push('other parent: ' + (e.otherParent && P[e.otherParent] ? shownName(P[e.otherParent]) : 'not given'));
+    if (e.relation === 'sibling' && e.shared) parts.push(e.shared === 'both' ? 'same parents' : 'shares only the ' + e.shared);
+    if (e.relation === 'partner' && e.union) parts.push(e.union === 'marriage' ? 'married' : 'not married or not known');
     return parts.join(' · ') + (e.note ? '\n' + e.note : '');
   }
   function inputEntry(e) {
@@ -883,6 +1069,7 @@
     const c = !p && Z.selected && candidateEntry(Z.selected);
     if (c) return candidateDetail(d, c);
     if (!p) return introDetail(d);
+    if (p.pending) return pendingDetail(d, p);
     const hide = hidden(p);
 
     d.append(el('h2', {}, shownName(p)));
@@ -890,6 +1077,7 @@
     d.append(el('p', { class: 'sub' }, sub, ' ', badge(p.status), !hide && p.name.uncertain ? [' ', badge(UNCERTAIN, 'name uncertain (?)')] : null));
     d.append(el('p', {}, el('button', { type: 'button', 'data-centre': p.id, on: { click: () => recentre(p.id) } }, 'Centre the tree here'), ' ',
       childrenOf(p.id).length ? el('button', { type: 'button', 'data-descendants': p.id, on: { click: () => recentre(p.id, 'descendants') } }, 'Show descendants') : null));
+    if (!hide) d.lastChild.append(' ', el('button', { type: 'button', 'data-add-relative': p.id, on: { click: () => { const f = d.querySelector('details[data-fold]'); if (f) { f.open = true; f.scrollIntoView({ block: 'start' }); const i = f.querySelector('input'); if (i) i.focus(); } } } }, 'Add a relative'));
     if (!hide && list(p.name.variants).length) d.append(el('p', { class: 'sub' }, 'Readings: ' + p.name.variants.join(' / ')));
     if (p.role === 'context') d.append(el('div', { class: 'warning' }, 'Context: a person from the records who may or may not be related. Descent of the researched family from this person is NOT documented.'));
     const state = lifeState(p);
@@ -957,6 +1145,15 @@
     d.append(relativeForm(p));
   }
 
+  function pendingDetail(d, p) {
+    d.append(el('h2', {}, shownName(p)),
+      el('p', { class: 'sub' }, relationLabel(p), ' ', mark('new', PENDING_NOTE)),
+      el('div', { class: 'warning' }, 'This person was suggested in the view and is shown here as a preview. They are not part of the family data yet: run /kintree:inputs in Claude Code, and Claude checks the suggestion, asks if it could be someone who is already in the tree, and adds them.'),
+      el('p', {}, el('button', { type: 'button', 'data-centre': p.id, on: { click: () => recentre(p.id) } }, 'Centre the tree here')));
+    if (!hidden(p)) d.append(el('h3', {}, 'What was entered'), inputEntry(p.pending), el('h3', {}, 'Someone missing?'), relativeForm(p));
+    else d.append(el('p', { class: 'none' }, 'Privacy mode is on: details of living people are hidden.'));
+  }
+
   function candidateDetail(d, c) {
     d.append(el('h2', {}, c.title || unknownParent(c)));
     if (c.text) d.append(el('div', { class: 'warning' }, c.text));
@@ -972,8 +1169,8 @@
 
   function introDetail(d) {
     d.append(el('h2', {}, 'How it works'),
-      el('p', {}, 'The tree is drawn around one person: ancestors to the right, children and grandchildren to the left, partners below and siblings above. Tap ◎ on any card to put that person in the centre; the round + and − buttons open and close a branch. Drag to move, zoom with the mouse wheel, two fingers or the buttons at the bottom right.'),
-      el('p', {}, 'Tap a person to see their facts, citations, questions and hints – and to suggest a relative who is missing. Everything you enter is saved on this computer and added to the tree by Claude after checking.'),
+      el('p', {}, 'The tree is drawn around one person: ancestors to the right, children and grandchildren to the left, partners below a person, brothers and sisters next to them – also the siblings of every ancestor, with their own families. “Side branches” above the chart opens or folds them all; the + and − buttons open and close one branch. Tap ◎ on any card to put that person in the centre. Drag to move, zoom with the mouse wheel, two fingers or the buttons at the bottom right.'),
+      el('p', {}, 'Tap a person to see their facts, citations, questions and hints – and to add a relative who is missing. Everything you enter is saved on this computer; a suggested relative appears at once as a card marked “suggested” and becomes part of the family data when Claude has checked it (/kintree:inputs).'),
       el('p', {}, '“Privacy” at the top hides the details of living people, for when you show the tree to someone or take a picture of it.'),
       el('h3', {}, 'Legend'));
     const l = el('ul', { class: 'legend' });
@@ -981,7 +1178,7 @@
     d.append(l, el('h3', {}, 'Lines in the tree'),
       el('p', { class: 'sub' }, 'The colour and style of a connecting line show the status of that parent–child link; widely dotted lines lead to candidates only. A card marked “same person” stands for someone who already appears elsewhere in the chart.'),
       el('h3', {}, 'State'),
-      el('p', { class: 'sub' }, [Z.model.meta.updated, `${Z.model.persons.length} persons`, `${Z.model.questions.filter(isOpen).length} open questions`].filter(Boolean).join(' · ')));
+      el('p', { class: 'sub' }, [Z.model.meta.updated, `${Z.model.persons.filter((p) => !p.pending).length} persons`, `${Z.model.questions.filter(isOpen).length} open questions`].filter(Boolean).join(' · ')));
     if (Z.model.meta.notice) d.append(el('div', { class: 'warning' }, Z.model.meta.notice));
   }
 
@@ -1135,8 +1332,15 @@
       } else results.hidden = true;
       if (Z.model) drawArea();
     };
-    // A person found by search who is not on the chart becomes its centre.
-    const found = (id) => { if (Z.tab === 'tree' && !nodes.some((n) => n.id === id)) recentre(id); select(id, true); };
+    const onChart = (id) => nodes.some((n) => n.id === id);
+    const found = (id) => {
+      if (Z.tab === 'tree' && !onChart(id)) {
+        // folded away in a side branch or behind a closed ancestor: open the way there; otherwise re-centre
+        if (reveal(id)) drawArea();
+        if (!onChart(id)) recentre(id);
+      }
+      select(id, true);
+    };
     input.addEventListener('input', show);
     input.addEventListener('focus', () => { if (input.value.trim()) results.hidden = false; });
     input.addEventListener('blur', () => { results.hidden = true; });

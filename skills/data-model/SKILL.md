@@ -191,7 +191,9 @@ Applies to answers given in chat and to answers from `inputs.jsonl`.
 ## Merging suggested relatives
 
 Inputs of `type: "relative"` name an existing person, a relation (`child`, `parent`, `partner`, `sibling`)
-and what the family member knows about the relative.
+and what the family member knows about the relative. A `person` or `otherParent` that starts with `~`
+points to a relative suggested earlier: it is the person made from the input with that id (the one whose
+`inputId` it is). Merge inputs in the order they were entered, so that this person exists.
 
 1. `backup`. Then follow "Adding a person": search for an existing record first, and ask before treating
    the suggestion as someone who is already there.
@@ -199,12 +201,16 @@ and what the family member knows about the relative.
    and `inputId` = the `id` of the input.
 3. Link by relation:
    - `child` – the new person gets the named person as `father` or `mother` (by that person's `sex`; ask if
-     it is not recorded). Do not add the second parent unless the input names them.
+     it is not recorded) and `otherParent`, when the input gives one, as the second parent. If
+     `otherParent` is empty and the named person has a partner or other children in the model, ask who the
+     other parent is before saving – a child entered with one parent shows up as a half-sibling of the
+     others.
    - `parent` – the named person gets the new one as `father` or `mother` (by the new person's sex; ask if
      unknown). If that link is already taken by someone else, do not overwrite: show both and ask.
-   - `partner` – a `marriages[]` entry, `"type": "partnership"` unless the input says they are married.
-   - `sibling` – the same parents as the named person, when those are in the model and the input does not
-     say otherwise; if there are none, a `relationships[]` entry of type `siblings`.
+   - `partner` – a `marriages[]` entry with `type` from `union` (`partnership` when it is missing).
+   - `sibling` – by `shared`: `both` (also when missing) gives the same `father` and `mother` as the named
+     person; `father` or `mother` gives only that parent, a half-sibling. If the named person has no
+     parents in the model, a `relationships[]` entry of type `siblings`.
 4. If the suggestion is a person who already exists, or you decide with the user not to add them, record
    the input as a hint for the named person (with `inputId`, `status` `incorporated` or `dismissed`), so
    that it leaves the "new" list.

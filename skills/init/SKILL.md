@@ -20,11 +20,18 @@ The project folder is the current working directory unless the user names anothe
    - that `data/` will hold real people, including living ones, once they start – it must not be committed
      to a public repository or published. If the project folder is a git repository and `data/` is not
      ignored, offer to add `data/` to its `.gitignore`.
-4. For an empty model, offer the next step: ask who the tree should start from (the root person) and what
-   the user knows about parents and grandparents – and, if they want the whole family in it, about
-   siblings, partners and children. Enter it following the skill `kintree:data-model` (status `family`,
-   citation "Family statement (<who>, <date>)"), set `meta.root`, and keep to the rules for living people.
-   Later additions go through `/kintree:add`.
+4. For an empty model, start the family in **one** exchange instead of person by person. Ask once, as a
+   short list the user can answer in a single message, leaving out whatever they do not know or do not
+   want in the tree:
+   - you: name, year of birth;
+   - your parents: names (mother's surname at birth), years;
+   - your brothers and sisters;
+   - your partner, and your children;
+   - grandparents, as far as you know them.
+   Then proceed exactly as `/kintree:add` does from its step 2: work out the families, show one plan,
+   confirm once, enter everything (status `family`, citation "Family statement (<who>, <date>)"), set
+   `meta.root` to the user, run `check`, and offer `/kintree:view`. More people later: `/kintree:add`, or
+   "Add a relative" on any person in the view.
 
 To replace the sample with a real family later, the user moves `data/` away themselves and runs
 `/kintree:init empty`.

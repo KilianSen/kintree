@@ -20,8 +20,11 @@ Everything stays on your computer: the data lives in your project folder, the vi
 - **A status and a citation for every fact** (documented in a record, family statement, inferred, seen only
   in an index, from an obituary). Uncertain readings are marked, not smoothed over.
 - **A tree view** drawn around one person: ancestors to the right, children and grandchildren to the left,
-  partners below, siblings above. One tap on any card makes that person the centre. Branches fold away,
-  second marriages and half-siblings have their place, and a person reached by two paths is shown once.
+  partners below a person, brothers and sisters next to them – for the centre person and for every
+  ancestor, so aunts, uncles and their families are on the chart without re-centring. "Side branches"
+  folds them (off / siblings / all; a small family starts fully open, a large tree with the families of
+  the siblings folded). One tap on any card makes that person the centre. Second marriages and
+  half-siblings have their place, and a person reached by two paths is shown once.
   Detail panel, name search, filters by lineage and status, light and dark theme, usable on a phone.
 - **Lines that meet.** When two branches share an ancestor, that ancestor is one record. When you discover
   that two records are the same person, a guarded merge combines them without losing a fact or a citation –
@@ -66,11 +69,12 @@ Make an empty folder for your research, start Claude Code in it, and run:
 `init` creates `data/` with an **invented** sample family of 27 people: a root person with a brother, a
 partner and two children, an aunt and a cousin, a great-grandfather with two marriages and a half-sibling,
 an unknown father with two candidates, and two branches that meet in the same couple. `view` starts the
-local server and opens `http://127.0.0.1:4780/`. Tap ◎ on a card to re-centre, answer a question, suggest a
+local server and opens `http://127.0.0.1:4780/`. Tap ◎ on a card to re-centre, answer a question, add a
 relative – then run `/kintree:inputs` and watch Claude merge it.
 
 When you are ready for your own family, move the sample `data/` folder away and run `/kintree:init empty`.
-Then tell Claude who the tree starts from and what you know; it enters it with status and citation.
+Claude then asks once for you, your parents, siblings, partner, children and grandparents – answer in one
+message, as far as you know – shows what it will enter, and enters it after one confirmation.
 
 ## Commands
 
@@ -78,7 +82,7 @@ Then tell Claude who the tree starts from and what you know; it enters it with s
 |---|---|
 | `/kintree:init [empty] [title]` | create `data/` with the sample family, or an empty model; never overwrites |
 | `/kintree:view [stop] [--port n]` | start the tree view and open it in the browser; `stop` ends it |
-| `/kintree:add [relation of person: …]` | add a relative you tell Claude about – child, parent, partner or sibling of someone in the tree |
+| `/kintree:add [who, in your own words]` | add relatives you tell Claude about – one person or a whole family in one message, confirmed once |
 | `/kintree:questions [lineage]` | show the open questions for the family and answer them in chat |
 | `/kintree:hint [person: text]` | record a hint from the family |
 | `/kintree:inputs [show-only]` | summarise new answers, hints and suggested relatives from the view and merge them |
@@ -89,10 +93,14 @@ The skill `data-model` teaches Claude the model and the rules; the commands load
 
 ### Adding people
 
-- **In the view:** open a person, choose "Suggest a relative", say how they are related (child, parent,
-  partner, sibling) and fill in what you know. It is saved as a suggestion; `/kintree:inputs` turns it into
-  a person, and asks first if it might be someone who is already in the tree.
-- **In chat:** `/kintree:add my brother Ben, born 1991, and his daughter` – or just say it.
+- **In the view:** open a person, choose "Add a relative", say how they are related (child with which
+  other parent, sibling with the same parents or half, partner, parent) and fill in what you know. The
+  form stays open for the next brother or sister. The new person appears at once as a card marked
+  "suggested", and you can go on from that card – their partner, their children. It is a preview:
+  `/kintree:inputs` makes them part of the family data, adding the clear cases in one go and asking only
+  where someone might already be in the tree.
+- **In chat:** `/kintree:add my parents are Anna and Paul; my brothers Tom (1988) and Jan (1992); Tom and
+  Lea have Mia and Noah` – one message, one plan to confirm.
 
 ### Without Claude
 

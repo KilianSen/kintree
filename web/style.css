@@ -115,8 +115,15 @@ textarea { min-height: 70px; resize: vertical; }
 .toggle { position: absolute; width: 22px; height: 22px; padding: 0; border-radius: 50%; line-height: 18px; font-weight: 700; z-index: 2; box-shadow: var(--shadow); }
 .treebar { position: absolute; left: 8px; top: 6px; right: 8px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; z-index: 5; pointer-events: none; }
 .treebar > * { pointer-events: auto; }
+.toggle.side { width: auto; height: 18px; line-height: 15px; padding: 0 8px; border-radius: 9px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.edge.half { stroke-dasharray: 10 3 2 3; }
+.edge.pending { stroke: var(--orange); stroke-dasharray: 3 5; }
+.card.half { border-top-style: dashed; border-right-style: dashed; border-bottom-style: dashed; }
+.card.pending { border-style: dashed; border-color: var(--orange); background: var(--surface2); }
+.tag.pending { color: var(--orange); border-color: var(--orange); font-weight: 700; }
+.treebar .group { color: var(--muted); font-size: 13px; background: var(--bg); padding: 1px 6px; border-radius: 10px; }
 .treebar .chip { background: var(--surface); }
-.treebar .chip[aria-pressed="true"] { background: var(--surface2); }
+.treebar .chip[aria-pressed="true"] { background: var(--surface2); border-color: var(--text); }
 .centre-name { font-size: 13px; color: var(--muted); background: var(--bg); padding: 1px 8px; border-radius: 10px; max-width: 60vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #privacy[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
 select { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; width: 100%; }
