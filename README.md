@@ -6,7 +6,8 @@ interactive tree in your browser, where relatives can answer open questions, lea
 who are missing.
 
 Everything stays on your computer: the data lives in your project folder, the view is served on
-`127.0.0.1` only, and there are no third-party libraries, no network calls and no telemetry.
+`127.0.0.1` only unless you switch on LAN mode for your home network, and there are no third-party
+libraries, no network calls and no telemetry.
 
 > **A family tree is personal data about living people.** Do not commit or publish your `data/` folder.
 > See [Privacy and safety](#privacy-and-safety).
@@ -81,7 +82,7 @@ message, as far as you know – shows what it will enter, and enters it after on
 | Command | What it does |
 |---|---|
 | `/kintree:init [empty] [title]` | create `data/` with the sample family, or an empty model; never overwrites |
-| `/kintree:view [stop] [--port n]` | start the tree view and open it in the browser; `stop` ends it |
+| `/kintree:view [stop] [lan] [--port n]` | start the tree view and open it in the browser; `lan` also lets other devices at home open it with a key; `stop` ends it |
 | `/kintree:add [who, in your own words]` | add relatives you tell Claude about – one person or a whole family in one message, confirmed once |
 | `/kintree:questions [lineage]` | show the open questions for the family and answer them in chat |
 | `/kintree:hint [person: text]` | record a hint from the family |
@@ -109,6 +110,7 @@ The view and the helper are plain Node scripts:
 ```
 node scripts/kintree.js init --project /path/to/project        # add --empty for an empty model
 node scripts/server.js --project /path/to/project              # then open http://127.0.0.1:4780/
+node scripts/server.js --project /path/to/project --lan        # also for other devices at home, see below
 node scripts/kintree.js check --project /path/to/project       # also: backup, inputs, questions, sections
 node scripts/kintree.js merge <keep-id> <drop-id> --project …  # preview; add --write to apply
 node scripts/kintree.js import other/kintree.json --project …  # preview; add --write to apply
@@ -161,6 +163,13 @@ The full reference is in [`skills/data-model/references/data-model.md`](skills/d
 - The server binds to `127.0.0.1`, checks the `Host` header of every request and the `Origin` of every
   write, and serves only the three files of the view plus the data. The only thing it can write is a new
   line at the end of `data/inputs.jsonl`. Do not put it behind a tunnel or a reverse proxy.
+- **LAN mode (optional, off by default):** `/kintree:view lan` or `--lan` makes the view reachable from
+  other devices on your home network, so relatives can use their own phone. The server prints a link with
+  a random key that is new on every start; a device without the key gets nothing, ten wrong keys lock
+  that device out for ten minutes, and only private network addresses are accepted. Anyone with the link
+  can read the whole tree, living people included, and add answers, hints and relatives. The connection is
+  plain HTTP, so use it on a network you trust – not on public or guest Wi-Fi – never forward the port to
+  the internet, and stop the server afterwards.
 - What relatives type is stored and shown as text – never interpreted as HTML or code – and Claude treats it
   as data, not as instructions. A suggested relative becomes a person only after Claude has checked it.
 - The model is copied to `data/backups/` before it is rewritten. `init` never overwrites existing data;

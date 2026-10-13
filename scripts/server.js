@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Local server for the kintree view. No external dependencies.
 //
-//   node server.js [--project <dir>] [--port 4780]
+//   node server.js [--project <dir>] [--port 4780] [--lan]
 //
-// - binds to 127.0.0.1 only
+// - binds to 127.0.0.1 only; with --lan also reachable from the home network, behind a key (see below)
 // - serves only the three files of the view and the data as JSON
 // - writes only by appending lines to <project>/data/inputs.jsonl (answers, hints, suggested relatives)
 'use strict';
@@ -11,6 +11,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const os = require('os');
 const { statusList, RELATIONS } = require('./defaults');
 
 const HOST = '127.0.0.1';
@@ -23,12 +24,50 @@ const arg = (name, fallback) => {
   const i = process.argv.indexOf('--' + name);
   return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
 };
+const flag = (name) => process.argv.includes('--' + name);
 const PORT = Number(arg('port', process.env.KINTREE_PORT || 4780));
 const PROJECT = path.resolve(arg('project', process.cwd()));
 const DATA = path.join(PROJECT, 'data');
 const MODEL = path.join(DATA, 'kintree.json');
 const INPUTS = path.join(DATA, 'inputs.jsonl');
 const WEB = path.join(__dirname, '..', 'web');
+
+// ---- LAN mode (--lan) ---------------------------------------------------------
+// Off by default. With --lan the server also listens on the home network, so that relatives can open the
+// tree on their own phone or laptop. Other devices get in only with the key from the link printed at start;
+// it is new on every start. Requests from this computer need no key. The connection is plain HTTP: use it
+// on a network you trust, never on public Wi-Fi, and never forward the port to the internet.
+const LAN = flag('lan');
+const KEY = LAN ? crypto.randomBytes(9).toString('base64url') : null;
+const COOKIE = 'kintree_key';
+const KEY_HOURS = 12;
+const MAX_STRIKES = 10, LOCK_MINUTES = 10;
+const isPrivate = (ip) => new RegExp('^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|169[.]254[.])').test(ip);
+const isLoopback = (ip) => ip === '127.0.0.1' || ip === '::1';
+const remote = (req) => String(req.socket.remoteAddress || '').replace(new RegExp('^::ffff:'), '');
+const LAN_IPS = LAN ? Object.values(os.networkInterfaces()).flat().filter((a) => a && a.family === 'IPv4' && !a.internal && isPrivate(a.address) && !a.address.startsWith('169.254.')).map((a) => a.address) : [];
+const HOSTS = ['127.0.0.1', 'localhost', ...LAN_IPS].map((h) => `${h}:${PORT}`);
+
+function keyMatches(given) {
+  if (!KEY || typeof given !== 'string') return false;
+  const a = Buffer.from(given), b = Buffer.from(KEY);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+function cookieKey(req) {
+  for (const part of String(req.headers.cookie || '').split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0 && part.slice(0, i).trim() === COOKIE) return part.slice(i + 1).trim();
+  }
+  return null;
+}
+const strikes = new Map(); // remote address -> { n, until }
+const locked = (ip) => { const s = strikes.get(ip); return !!s && s.until > Date.now(); };
+function strike(ip) {
+  const s = strikes.get(ip) || { n: 0, until: 0 };
+  s.n += 1;
+  if (s.n >= MAX_STRIKES) { s.n = 0; s.until = Date.now() + LOCK_MINUTES * 60000; }
+  strikes.set(ip, s);
+}
 
 // Fixed list – a path is never built from the request.
 const STATIC = {
@@ -79,13 +118,13 @@ function clean(value, max) {
 }
 
 function hostAllowed(req) {
-  const h = String(req.headers.host || '').toLowerCase();
-  return h === `127.0.0.1:${PORT}` || h === `localhost:${PORT}`;
+  return HOSTS.includes(String(req.headers.host || '').toLowerCase());
 }
 function originAllowed(req) {
   const o = req.headers.origin;
   if (!o) return false;
-  return o === `http://127.0.0.1:${PORT}` || o === `http://localhost:${PORT}`;
+  // Same origin only: the page that sends the write must be the one this server delivered.
+  return hostAllowed(req) && o === 'http://' + String(req.headers.host).toLowerCase();
 }
 
 function readBody(req) {
@@ -135,12 +174,32 @@ async function handle(req, res) {
   const url = new URL(req.url, `http://${HOST}:${PORT}`);
   const route = url.pathname;
 
+  // Another device: only in LAN mode, only from a private address, only with the key.
+  const ip = remote(req);
+  const local = isLoopback(ip);
+  if (!local) {
+    if (!LAN || !isPrivate(ip)) return fail(res, 403, 'Not allowed');
+    if (locked(ip)) return fail(res, 429, 'Too many wrong keys – try again later');
+    const given = url.searchParams.get('key');
+    if (given !== null) {
+      if (!keyMatches(given)) { strike(ip); return fail(res, 403, 'Wrong key'); }
+      // Keep the key out of the address bar and the history: store it as a cookie and reload without it.
+      res.writeHead(303, { ...HEADERS, Location: '/', 'Set-Cookie': `${COOKIE}=${KEY}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${KEY_HOURS * 3600}` });
+      return res.end();
+    }
+    const kept = cookieKey(req);
+    if (!keyMatches(kept)) {
+      if (kept !== null) strike(ip);
+      return send(res, 401, 'This family tree is private. Open it with the full link, including the key, that is shown on the computer it runs on.', 'text/plain; charset=utf-8');
+    }
+  }
+
   if (req.method === 'GET') {
     if (STATIC[route]) {
       const [file, type] = STATIC[route];
       return send(res, 200, fs.readFileSync(path.join(WEB, file)), type);
     }
-    if (route === '/api/ping') return send(res, 200, { service: 'kintree', project: PROJECT });
+    if (route === '/api/ping') return send(res, 200, local ? { service: 'kintree', project: PROJECT, lan: LAN } : { service: 'kintree' });
     if (route === '/api/data') {
       let model;
       try { model = readModel(); } catch (e) { return fail(res, 500, 'data/kintree.json is missing or not valid JSON: ' + e.message); }
@@ -236,8 +295,20 @@ if (!fs.existsSync(MODEL)) {
   console.error(`No data model found: ${MODEL}\nGive the project folder with --project, or create one with: node kintree.js init`);
   process.exit(2);
 }
-server.listen(PORT, HOST, () => {
+if (LAN && !LAN_IPS.length) {
+  console.error('LAN mode: no private network address found on this computer (not connected to a home network?). Start without --lan.');
+  process.exit(4);
+}
+server.listen(PORT, LAN ? '0.0.0.0' : HOST, () => {
   console.log(`kintree view: http://${HOST}:${PORT}/`);
+  if (LAN) {
+    console.log('LAN mode is ON – other devices on this network can open the tree with this link (key included):');
+    for (const a of LAN_IPS) console.log(`  http://${a}:${PORT}/?key=${KEY}`);
+    if (LAN_IPS.length > 1) console.log('Several addresses: use the one of your Wi-Fi or Ethernet connection; the others belong to virtual adapters.');
+    console.log(`The key is new on every start and a device keeps it for ${KEY_HOURS} hours. Anyone with the link can read the tree,`);
+    console.log('including living people, and add answers, hints and suggested relatives. Plain HTTP: trusted home network only,');
+    console.log('never public Wi-Fi, never port forwarding. Stop the server when you are done.');
+  }
   console.log(`Project: ${PROJECT}`);
   console.log(`Inputs are appended to: ${INPUTS}`);
   console.log(`PID ${process.pid} – stop with Ctrl+C`);
