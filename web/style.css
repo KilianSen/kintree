@@ -172,6 +172,8 @@ select { font: inherit; color: inherit; background: var(--surface); border: 1px 
 .form { display: grid; gap: 6px; margin-top: 8px; }
 .form .row { display: flex; gap: 6px; flex-wrap: wrap; }
 .form .row input { flex: 1 1 140px; width: auto; }
+.form .from { flex: 1 1 220px; display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; }
+.form .from span { white-space: nowrap; }
 .person-row { display: flex; gap: 8px; align-items: baseline; padding: 6px 4px; border-bottom: 1px solid var(--border); cursor: pointer; flex-wrap: wrap; }
 .person-row:hover { background: var(--surface2); }
 .person-row .n { font-weight: 600; }

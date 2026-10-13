@@ -893,10 +893,13 @@
   }
   const drafted = (e, key) => { e.setAttribute('data-draft', key); if (Z.drafts[key] !== undefined) e.value = Z.drafts[key]; return e; };
   function fromField() {
-    const from = el('input', { type: 'text', placeholder: 'From whom? (name, optional)', maxlength: '80', 'aria-label': 'Who is this information from' });
+    const from = el('input', { type: 'text', placeholder: 'your name (optional)', maxlength: '80', 'aria-label': 'Entered by', title: 'Who is typing this. Remembered on this device – change it when someone else takes over.' });
     from.value = recall('kintree.from') || '';
     return from;
   }
+  // The name of whoever is typing is remembered, so it needs a label: without one a pre-filled name looks like
+  // part of the entry.
+  const fromRow = (from, b) => el('div', { class: 'row' }, el('label', { class: 'from' }, el('span', {}, 'Entered by'), from), b);
   function form(key, placeholder, buttonText, submit) {
     const text = drafted(el('textarea', { placeholder, maxlength: '5000', 'aria-label': placeholder }), key);
     const from = fromField();
@@ -917,7 +920,7 @@
         toast('Not saved: ' + err.message, true);
         b.disabled = false;
       }
-    } } }, text, el('div', { class: 'row' }, from, b));
+    } } }, text, fromRow(from, b));
   }
   const answerForm = (q, where) => form(where + ':question:' + q.id, 'Write your answer …', 'Save answer', (text, from) => post('/api/answer', { question: q.id, text, from }));
   const hintForm = (pid, where) => form(where + ':hint:' + (pid || 'general'), pid ? 'What do you know about this person? (dates, places, stories, where papers are kept …)' : 'General hint (about a place, a house, old papers …)', 'Save hint', (text, from) => post('/api/hint', { person: pid || null, text, from }));
@@ -988,7 +991,7 @@
     } } },
       relation, link, el('div', { class: 'row' }, given, surname), birthName, el('div', { class: 'row' }, sex, living),
       el('div', { class: 'row' }, born, bornPlace), el('div', { class: 'row' }, died, diedPlace), note,
-      el('div', { class: 'row' }, from, b));
+      fromRow(from, b));
     const fold = el('details', { class: 'panel fold', 'data-fold': 'relative:' + p.id }, el('summary', {}, 'Add a relative of ' + shownName(p)), f);
     fold.open = !!Z.drafts['fold:relative:' + p.id];
     return fold;
