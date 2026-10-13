@@ -11,20 +11,21 @@
 <header class="top">
   <h1 id="title">Family tree</h1>
   <div class="search">
-    <input id="search" type="search" placeholder="Search a name …" autocomplete="off" aria-label="Search a person">
-    <ul id="results" class="results" hidden></ul>
+    <input id="search" type="search" placeholder="Search a name …" autocomplete="off" aria-label="Search a person" role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list">
+    <ul id="results" class="results" role="listbox" aria-label="Persons found" hidden></ul>
   </div>
   <div class="top-buttons">
     <button id="privacy" type="button" aria-pressed="false" title="Hide the details of living people, for showing the tree to others">Privacy: off</button>
     <button id="reload" type="button" title="Reload the data">Reload</button>
     <button id="theme" type="button" title="Switch between light and dark">Light/dark</button>
+    <a id="about" class="about" target="_blank" rel="noopener noreferrer" hidden></a>
   </div>
 </header>
 <nav class="tabs" id="tabs" aria-label="Views"></nav>
-<div class="filter" id="filter"></div>
+<div class="filter" id="filter" role="group" aria-label="Filters"></div>
 <main class="main" id="main">
-  <section class="area" id="area"></section>
-  <aside class="detail" id="detail" aria-live="polite"></aside>
+  <section class="area" id="area" aria-label="Family tree"><p class="state none">Loading the family tree …</p></section>
+  <aside class="detail" id="detail" aria-label="Details"></aside>
 </main>
 <div class="toast" id="toast" role="status" hidden></div>
 <noscript>This view needs JavaScript.</noscript>

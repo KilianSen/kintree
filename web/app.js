@@ -62,9 +62,10 @@
     const m = $('toast');
     m.textContent = text;
     m.className = 'toast' + (error ? ' error' : '');
+    m.setAttribute('role', error ? 'alert' : 'status');
     m.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { m.hidden = true; }, error ? 6000 : 2500);
+    toastTimer = setTimeout(() => { m.hidden = true; }, (error ? 6000 : 2500) + String(text).length * 45); // time to read it
   }
   function timeText(iso) {
     const d = new Date(iso);
@@ -84,11 +85,18 @@
   const lineageName = (id) => { const l = lineages.find((x) => x.id === id); return l ? l.name || l.id : null; };
 
   // ---------- data ----------
+  // One request to the server. Says in plain words what went wrong: the server stopped, or (LAN mode) the key ran out.
+  async function ask(route, options) {
+    let r;
+    try { r = await fetch(route, options); } catch { throw new Error('The family tree on the computer is not answering – the view may have been stopped there. Start it again (/kintree:view) and try once more.'); }
+    if (r.status === 401) throw new Error('This device has no access any more. Open the full link with the key again – it is shown on the computer the tree runs on.');
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || r.statusText || 'Error ' + r.status);
+    return d;
+  }
   async function load(quiet) {
     try {
-      const r = await fetch('/api/data', { cache: 'no-store' });
-      const d = await r.json();
-      if (!r.ok) throw new Error(d.error || r.statusText);
+      const d = await ask('/api/data', { cache: 'no-store' });
       const m = d.model || {};
       m.meta = m.meta || {};
       for (const k of ['persons', 'marriages', 'relationships', 'candidates', 'questions', 'hints', 'sections', 'sources', 'statuses', 'lineages']) m[k] = list(m[k]);
@@ -97,6 +105,14 @@
       m.marriages = m.marriages.filter((e) => e && list(e.partners).length === 2);
       Z.model = m;
       Z.inputs = list(d.inputs);
+      // Link to the plugin's project page (from the plugin manifest).
+      const about = d.about || {}, link = $('about');
+      if (typeof about.repository === 'string' && about.repository.startsWith('https://')) {
+        link.href = about.repository;
+        link.textContent = 'GitHub';
+        link.title = `${about.name || 'kintree'}${about.version ? ' ' + about.version : ''} – source code, documentation and issues on GitHub`;
+        link.hidden = false;
+      } else link.hidden = true;
       P = {};
       for (const p of m.persons) for (const old of list(p.mergedFrom)) P[old] = p;
       for (const p of m.persons) P[p.id] = p;
@@ -124,7 +140,12 @@
       drawAll();
       if (!quiet) toast('Data loaded');
     } catch (e) {
-      toast('The data could not be loaded: ' + e.message, true);
+      if (Z.model) { toast('The data could not be reloaded – you still see the last state. ' + e.message, true); return; }
+      // nothing to show yet: say so on the page, where it stays, with a way to try again
+      const f = $('area');
+      clear(f);
+      f.append(el('div', { class: 'state', role: 'alert' }, el('h2', {}, 'The family tree could not be loaded'), el('p', {}, e.message),
+        el('p', {}, el('button', { type: 'button', class: 'primary', on: { click: () => load(true) } }, 'Try again'))));
     }
   }
   // Relatives suggested in the view are shown at once, as clearly marked cards, before Claude has put them
@@ -158,10 +179,7 @@
     }
   }
   async function post(route, data) {
-    const r = await fetch(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.error || r.statusText);
-    return d;
+    return ask(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
   }
 
   // ---------- queries on the model ----------
@@ -354,7 +372,21 @@
   const relationGroup = (p) => (REL[p.id] ? REL[p.id].group : 'unlinked');
 
   // ---------- frame ----------
-  function drawAll() { drawTabs(); drawFilter(); drawArea(); drawDetail(); drawPrivacy(); }
+  function drawAll() { const m = focusMark(); drawTabs(); drawFilter(); drawArea(); drawDetail(); drawPrivacy(); refocus(m); }
+
+  // A redraw builds the controls anew. Whoever works with the keyboard stays on the control they were on:
+  // it is found again by its first data attribute.
+  function focusMark() {
+    const a = document.activeElement;
+    const box = a && a.closest ? a.closest('#tabs, #filter, #area, #detail') : null;
+    const attr = box ? [...a.attributes].find((x) => x.name.startsWith('data-')) : null;
+    return attr ? { box: box.id, find: '[' + attr.name + '="' + CSS.escape(attr.value) + '"]' } : null;
+  }
+  function refocus(m) {
+    if (!m || (document.activeElement && document.activeElement !== document.body)) return;
+    const t = $(m.box).querySelector(m.find);
+    if (t) t.focus({ preventScroll: true });
+  }
 
   function drawPrivacy() {
     const b = $('privacy');
@@ -368,9 +400,9 @@
     const open = Z.model.questions.filter(isOpen).length;
     const news = Z.inputs.filter(fresh).length;
     for (const [id, name] of TABS) {
-      const b = el('button', { type: 'button', role: 'tab', 'data-tab': id, 'aria-selected': String(Z.tab === id), on: { click: () => { Z.tab = id; drawAll(); } } }, name);
-      if (id === 'questions' && open) b.append(el('span', { class: 'count', title: 'open questions' }, open));
-      if (id === 'hints' && news) b.append(el('span', { class: 'count', title: 'new inputs, not yet merged by Claude' }, news));
+      const b = el('button', { type: 'button', 'data-tab': id, 'aria-current': Z.tab === id ? 'page' : null, on: { click: () => { Z.tab = id; drawAll(); } } }, name);
+      if (id === 'questions' && open) b.append(el('span', { class: 'count', title: 'open questions', 'aria-label': open + ' open' }, open));
+      if (id === 'hints' && news) b.append(el('span', { class: 'count', title: 'new inputs, not yet merged by Claude', 'aria-label': news + ' new' }, news));
       n.append(b);
     }
   }
@@ -396,26 +428,47 @@
 
   function drawArea() {
     const f = $('area');
+    const mark = focusMark();
     saveDrafts();
     const scroll = f.scrollTop;
     clear(f);
     f.className = 'area' + (Z.tab === 'tree' ? ' tree' : '');
+    f.setAttribute('aria-label', TABS.find(([id]) => id === Z.tab)[1]);
     if (Z.tab === 'tree') drawTree(f);
     else if (Z.tab === 'questions') questionsPage(f);
     else if (Z.tab === 'persons') personsPage(f);
     else if (Z.tab === 'hints') hintsPage(f);
     else researchPage(f);
     f.scrollTop = scroll;
+    refocus(mark);
   }
 
   function select(id, show) {
     if (P[id]) id = P[id].id;
     Z.selected = id;
-    if (show && Z.tab === 'tree') centerOn(id);
+    if (show && Z.tab === 'tree') { if (Z.view.k < 0.7) Z.view.k = 1; centerOn(id); } // a person someone asked for is shown readable
     for (const c of document.querySelectorAll('.card')) c.classList.toggle('selected', c.dataset.id === id);
     drawDetail();
-    $('detail').classList.add('open');
+    showDetail(true);
     $('detail').scrollTop = 0;
+    // The panel is where things go on: the keyboard and screen readers follow. Esc leads back to the card.
+    const h = $('detail').querySelector('h2');
+    if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+  }
+  // On a narrow screen the panel covers the page; what lies under it is then out of reach of keyboard and screen reader.
+  const narrow = matchMedia('(max-width: 900px)');
+  function showDetail(on) {
+    const d = $('detail');
+    if (on !== undefined) d.classList.toggle('open', on);
+    const over = d.classList.contains('open') && narrow.matches;
+    for (const e of [document.querySelector('header'), $('tabs'), $('filter'), $('area')]) e.inert = over;
+  }
+  narrow.addEventListener('change', () => showDetail());
+  function closeDetail() {
+    const d = $('detail'), inside = d.contains(document.activeElement);
+    showDetail(false);
+    const back = Z.selected && [...$('area').querySelectorAll('[data-id]')].find((c) => c.dataset.id === Z.selected);
+    if (inside && back) back.focus({ preventScroll: true });
   }
   // Makes a person the centre of the tree.
   function recentre(id, mode) {
@@ -425,8 +478,10 @@
     Z.selected = Z.focus;
     Z.tab = 'tree';
     Z.fitted = false;
-    $('detail').classList.remove('open');
+    showDetail(false);
     drawAll();
+    const c = $('area').querySelector('.card.k-focus');
+    if (c) c.focus({ preventScroll: true }); // the new centre is where the keyboard goes on
   }
   const personLink = (id, text) => el('button', { type: 'button', class: 'link', 'data-person': P[id] ? P[id].id : id, on: { click: () => select(id, true) } }, text || (P[id] ? shownName(P[id]) : id));
 
@@ -637,7 +692,7 @@
   function fitAll() {
     const r = canvas.getBoundingClientRect();
     if (!r.width || !r.height) return null;
-    const k = Math.max(0.2, Math.min(1, (r.width - 30) / bounds.width, (r.height - 30) / bounds.height));
+    const k = Math.max(0.05, Math.min(1, (r.width - 30) / bounds.width, (r.height - 30) / bounds.height));
     return { k, x: (r.width - bounds.width * k) / 2, y: (r.height - bounds.height * k) / 2, r };
   }
   function fit() {
@@ -646,13 +701,13 @@
     // Stay readable: if the whole chart would get too small, start at the centre person instead.
     const least = all.r.width < 700 ? 0.7 : 0.8;
     if (all.k >= least) { Z.view = { k: all.k, x: all.x, y: all.y }; applyView(); return; }
-    Z.view = { k: least, x: 0, y: 0 };
+    Z.view = { k: all.r.width < 700 ? 0.85 : 1, x: 0, y: 0 }; // names and dates at a size that can be read
     centerOn(focusNode.id);
   }
   function zoom(factor, cx, cy) {
     const r = canvas.getBoundingClientRect();
     if (cx === undefined) { cx = r.width / 2; cy = r.height / 2; }
-    const k = Math.max(0.2, Math.min(2.5, Z.view.k * factor));
+    const k = Math.max(Math.min(0.2, Z.view.k), Math.min(2.5, Z.view.k * factor)); // below 0.2 only after "All" on a very large chart
     Z.view.x = cx - (cx - Z.view.x) * (k / Z.view.k);
     Z.view.y = cy - (cy - Z.view.y) * (k / Z.view.k);
     Z.view.k = k;
@@ -674,8 +729,10 @@
     bar.append(el('span', { class: 'centre-name', id: 'centre-name' }, 'Centre: ' + shownName(P[fid])));
     if (Z.mode === 'family') {
       const now = sideMode();
-      bar.append(el('span', { class: 'group', title: 'Siblings of the centre person and of every ancestor, with their partners and descendants' }, 'Side branches:'));
-      for (const [id, name] of SIDE) bar.append(el('button', { type: 'button', class: 'chip', 'data-side': id, 'aria-pressed': String(now === id), title: id === 'none' ? 'Only the direct line; siblings open from the button below a card' : id === 'siblings' ? 'Siblings shown, their families folded' : 'Siblings with their partners and descendants', on: { click: () => {
+      const group = el('span', { class: 'side-group', role: 'group', 'aria-label': 'Side branches' });
+      bar.append(group);
+      group.append(el('span', { class: 'group', title: 'Siblings of the centre person and of every ancestor, with their partners and descendants' }, 'Side branches:'));
+      for (const [id, name] of SIDE) group.append(el('button', { type: 'button', class: 'chip', 'data-side': id, 'aria-pressed': String(now === id), title: id === 'none' ? 'Only the direct line; siblings open from the button below a card' : id === 'siblings' ? 'Siblings shown, their families folded' : 'Siblings with their partners and descendants', on: { click: () => {
         Z.side = id; remember('kintree.side', id);
         for (const k of Object.keys(Z.open)) if (k.startsWith('b:') || k.startsWith('m:') || (k.startsWith('d:') && sideIds.has(k.slice(2)))) delete Z.open[k];
         Z.fitted = false; drawArea();
@@ -691,12 +748,12 @@
     if (!fid) {
       f.append(el('div', { class: 'empty-tree' },
         el('h2', {}, 'No tree yet'),
-        el('p', {}, Z.model.persons.length ? 'No root person is set (meta.root). Open the “Persons” tab, pick someone and choose “Centre the tree here”.' : 'This project has no persons yet. Tell Claude who the tree should start from and what you know about their parents and grandparents.')));
+        el('p', {}, Z.model.persons.length ? 'No root person is set (meta.root). Open the “Persons” tab, pick someone and choose “Centre the tree here”.' : 'This project has no persons yet. Tell Claude in Claude Code who the tree should start from and what you know about their parents and grandparents (for example with /kintree:add), then choose “Reload” at the top.')));
       return;
     }
     layoutTree();
     canvas = el('div', { class: 'canvas' });
-    world = el('div', { class: 'world' });
+    world = el('div', { class: 'world', role: 'group', 'aria-label': 'Family tree around ' + shownName(P[fid]) + '. Tab moves from person to person, Enter opens one, C puts them in the centre.' });
     world.style.width = bounds.width + 'px';
     world.style.height = bounds.height + 'px';
     const NS = 'http://www.w3.org/2000/svg';
@@ -754,8 +811,8 @@
     f.append(canvas, treeBar(), el('div', { class: 'zoom' },
       el('button', { type: 'button', title: 'Zoom in', 'aria-label': 'Zoom in', on: { click: () => zoom(1.25) } }, '+'),
       el('button', { type: 'button', title: 'Zoom out', 'aria-label': 'Zoom out', on: { click: () => zoom(0.8) } }, '−'),
-      el('button', { type: 'button', title: 'Show the whole chart', on: { click: () => { const a = fitAll(); if (a) { Z.view = { k: a.k, x: a.x, y: a.y }; applyView(); } } } }, 'All'),
-      el('button', { type: 'button', title: 'Go to the centre person', on: { click: () => { Z.view.k = 1; centerOn(focusNode.id); } } }, 'Centre')));
+      el('button', { type: 'button', title: 'Show the whole chart', 'aria-label': 'Show the whole chart', on: { click: () => { const a = fitAll(); if (a) { Z.view = { k: a.k, x: a.x, y: a.y }; applyView(); } } } }, 'All'),
+      el('button', { type: 'button', title: 'Go to the centre person', 'aria-label': 'Go to the centre person', on: { click: () => { Z.view.k = 1; centerOn(focusNode.id); } } }, 'Centre')));
     canvas.style.top = Math.max(38, f.querySelector('.treebar').offsetHeight + 12) + 'px'; // the bar wraps on narrow screens
     panAndZoom(canvas);
     if (!Z.fitted) { fit(); Z.fitted = true; } else applyView();
@@ -800,13 +857,15 @@
     const hints = hide ? 0 : modelHints(p.id).length + newHints(p.id).length;
     const marriages = partnersOf(p.id).length;
     const tags = el('div', { class: 'tags' });
+    const said = []; // the tags in words, for the spoken name of the card
+    const tag = (cls, text, title) => { tags.append(el('span', { class: 'tag' + cls, title }, text)); said.push(title || text); };
     const half = k.kind === 'sibling' && k.sib.kind === 'half';
-    if (half) tags.append(el('span', { class: 'tag', title: 'half-sibling: one parent in common' }, '½'));
-    if (p.pending) tags.append(el('span', { class: 'tag pending', title: 'Suggested in the view. Claude adds this person to the family data with /kintree:inputs.' }, 'suggested'));
-    if (livingTag(p)) tags.append(el('span', { class: 'tag' }, livingTag(p)));
-    if (marriages > 1 && k.kind !== 'focus' && k.kind !== 'descendant') tags.append(el('span', { class: 'tag', title: marriages + ' partners' }, marriages + ' partners'));
-    if (hints) tags.append(el('span', { class: 'tag', title: hints + ' hint(s)' }, '✎ ' + hints));
-    if (open) tags.append(el('span', { class: 'tag question', title: open + ' open question(s)' }, '? ' + open));
+    if (half) tag('', '½', 'half-sibling: one parent in common');
+    if (p.pending) tag(' pending', 'suggested', 'Suggested in the view. Claude adds this person to the family data with /kintree:inputs.');
+    if (livingTag(p)) tag('', livingTag(p));
+    if (marriages > 1 && k.kind !== 'focus' && k.kind !== 'descendant') tag('', marriages + ' partners');
+    if (hints) tag('', '✎ ' + hints, hints + (hints === 1 ? ' hint' : ' hints'));
+    if (open) tag(' question', '? ' + open, open + (open === 1 ? ' open question' : ' open questions'));
     const cls = ['card', look(S[p.status]), 'k-' + k.kind];
     if (Z.selected === p.id) cls.push('selected');
     if (half) cls.push('half');
@@ -815,12 +874,15 @@
     if (q && searchHits(p, q)) cls.push('hit');
     const of = k.kind === 'sibling' && k.anchor !== focusId() && P[k.anchor] ? ' of ' + (hidden(P[k.anchor]) ? shownName(P[k.anchor]) : String(P[k.anchor].name.given || fullName(P[k.anchor]))) : '';
     const note = k.kind === 'partner' ? partnerNote(k) : k.kind === 'sibling' ? (half ? 'half-sibling' : 'sibling') + of : '';
-    const d = el('div', { class: cls.join(' '), 'data-id': p.id, role: 'button', tabindex: '0', title: shownName(p) + ' – ' + relationLabel(p) },
+    const first = [bornAs(p), lifeLine(p)].filter(Boolean).join(' · ') || (hide ? 'details hidden' : ''), second = [note, sideLine(p)].filter(Boolean).join(' · ');
+    const label = [shownName(p), k.kind === 'focus' ? 'centre of the tree' : null, relationLabel(p), first, second, 'status: ' + statusLabel(p.status), ...said].filter(Boolean).join(', ');
+    const d = el('div', { class: cls.join(' '), 'data-id': p.id, role: 'button', tabindex: '0', 'aria-label': label, 'aria-keyshortcuts': k.kind !== 'focus' ? 'C' : null, title: shownName(p) + ' – ' + relationLabel(p) + ' – ' + statusLabel(p.status) },
       el('div', { class: 'name' }, shownName(p)),
-      el('div', { class: 'line' }, [bornAs(p), lifeLine(p)].filter(Boolean).join(' · ') || (hide ? 'details hidden' : ' ')),
-      el('div', { class: 'line' }, [note, sideLine(p)].filter(Boolean).join(' · ') || ' '),
+      el('div', { class: 'line' }, first || ' '),
+      el('div', { class: 'line' }, second || ' '),
       tags);
-    if (k.kind !== 'focus') d.append(el('span', { class: 'recentre', role: 'button', 'data-focus': p.id, title: 'Centre the tree on this person', 'aria-label': 'Centre the tree on ' + shownName(p) }, '◎'));
+    // Pointer and touch only; with the keyboard it is the C key, and the panel has "Centre the tree here".
+    if (k.kind !== 'focus') d.append(el('span', { class: 'recentre', 'aria-hidden': 'true', 'data-focus': p.id, title: 'Centre the tree on this person' }, '◎'));
     place(d, k);
     return d;
   }
@@ -878,6 +940,18 @@
     };
     cv.addEventListener('pointerup', end);
     cv.addEventListener('pointercancel', end);
+    // A card or button reached with the Tab key is brought into view. (The browser would scroll the canvas
+    // instead, which shifts the whole chart against the view – undone here.)
+    cv.addEventListener('focusin', (e) => {
+      cv.scrollLeft = 0; cv.scrollTop = 0;
+      const t = e.target.closest ? e.target.closest('.card, .toggle') : null;
+      if (!t || !t.matches(':focus-visible')) return;
+      const r = cv.getBoundingClientRect(), b = t.getBoundingClientRect(), pad = 16;
+      const dx = b.left < r.left + pad ? r.left + pad - b.left : b.right > r.right - pad ? r.right - pad - b.right : 0;
+      const dy = b.top < r.top + pad ? r.top + pad - b.top : b.bottom > r.bottom - pad ? r.bottom - pad - b.bottom : 0;
+      if (dx || dy) { Z.view.x += dx; Z.view.y += dy; applyView(); }
+    });
+    cv.addEventListener('scroll', () => { cv.scrollLeft = 0; cv.scrollTop = 0; });
     cv.addEventListener('wheel', (e) => {
       e.preventDefault();
       const r = cv.getBoundingClientRect();
@@ -928,7 +1002,10 @@
   // Add a relative of an existing person. It is saved as an input and previewed as a "suggested" card; Claude adds the person to the model after checking.
   function relativeForm(p) {
     const key = (f) => 'relative:' + p.id + ':' + f;
-    const field = (f, label, max) => { const i = drafted(el('input', { type: 'text', maxlength: String(max || 120), 'aria-label': label, placeholder: label, 'data-field': f }), key(f)); return i; };
+    // A visible label for every field: a placeholder is gone as soon as something is typed.
+    const labels = new Map();
+    const field = (f, label, max) => { const i = drafted(el('input', { type: 'text', maxlength: String(max || 120), 'data-field': f }), key(f)); labels.set(i, label); return i; };
+    const lab = (i) => el('label', { class: 'field' }, el('span', {}, labels.get(i)), i);
     const choice = (f, label, options) => { const s = el('select', { 'aria-label': label, 'data-field': f }, options.map(([v, t]) => el('option', { value: v }, t))); return drafted(s, key(f)); };
     const relation = choice('relation', 'Relation to ' + shownName(p), RELATIONS.map(([v, t]) => [v, t + ' of ' + shownName(p)]));
     // How the new person hangs in the tree: the other parent of a child, which parents a sibling shares,
@@ -960,7 +1037,8 @@
     const living = choice('living', 'Living?', [['unknown', 'Living: not known'], ['yes', 'Living: yes'], ['no', 'Living: no']]);
     const born = field('born', 'Born (date or year)'), bornPlace = field('bornPlace', 'Place of birth');
     const died = field('died', 'Died (date or year)'), diedPlace = field('diedPlace', 'Place of death');
-    const note = drafted(el('textarea', { maxlength: '5000', placeholder: 'Anything else: other parent, marriage, where this is known from …', 'aria-label': 'Note' }), key('note'));
+    const note = drafted(el('textarea', { maxlength: '5000', placeholder: 'Other parent, marriage, where this is known from …', 'data-field': 'note' }), key('note'));
+    labels.set(note, 'Anything else (optional)');
     const from = fromField();
     const b = el('button', { type: 'submit', class: 'primary' }, 'Add this relative');
     const f = el('form', { class: 'form relative-form', 'data-relative-form': p.id, on: { submit: async (e) => {
@@ -984,13 +1062,15 @@
         // make sure the new card is not folded away
         const made = done && done.saved ? '~' + done.saved.id : null;
         if (made && P[made] && Z.tab === 'tree' && !nodes.some((k) => k.id === made) && reveal(made)) drawArea();
+        const next = document.querySelector('[data-relative-form] [data-field="given"]');
+        if (next) next.focus(); // ready for the next one
       } catch (err) {
         toast('Not saved: ' + err.message, true);
         b.disabled = false;
       }
     } } },
-      relation, link, el('div', { class: 'row' }, given, surname), birthName, el('div', { class: 'row' }, sex, living),
-      el('div', { class: 'row' }, born, bornPlace), el('div', { class: 'row' }, died, diedPlace), note,
+      relation, link, el('div', { class: 'row' }, lab(given), lab(surname)), lab(birthName), el('div', { class: 'row' }, sex, living),
+      el('div', { class: 'row' }, lab(born), lab(bornPlace)), el('div', { class: 'row' }, lab(died), lab(diedPlace)), lab(note),
       fromRow(from, b));
     const fold = el('details', { class: 'panel fold', 'data-fold': 'relative:' + p.id }, el('summary', {}, 'Add a relative of ' + shownName(p)), f);
     fold.open = !!Z.drafts['fold:relative:' + p.id];
@@ -1063,11 +1143,12 @@
   }
   const nameList = (target, people, extra) => people.forEach((x, i) => { if (i) target.append(', '); target.append(personLink(x.id), extra ? extra(x) : ''); });
 
-  function drawDetail() {
+  function drawDetail() { const m = focusMark(); fillDetail(); refocus(m); }
+  function fillDetail() {
     const d = $('detail');
     saveDrafts();
     clear(d);
-    d.append(el('button', { type: 'button', class: 'close', on: { click: () => d.classList.remove('open') } }, 'Close ✕'));
+    d.append(el('button', { type: 'button', class: 'close', 'data-close': true, on: { click: closeDetail } }, '✕ Close'));
     const p = Z.selected && P[Z.selected];
     const c = !p && Z.selected && candidateEntry(Z.selected);
     if (c) return candidateDetail(d, c);
@@ -1174,7 +1255,8 @@
     d.append(el('h2', {}, 'How it works'),
       el('p', {}, 'The tree is drawn around one person: ancestors to the right, children and grandchildren to the left, partners below a person, brothers and sisters next to them – also the siblings of every ancestor, with their own families. “Side branches” above the chart opens or folds them all; the + and − buttons open and close one branch. Tap ◎ on any card to put that person in the centre. Drag to move, zoom with the mouse wheel, two fingers or the buttons at the bottom right.'),
       el('p', {}, 'Tap a person to see their facts, citations, questions and hints – and to add a relative who is missing. Everything you enter is saved on this computer; a suggested relative appears at once as a card marked “suggested” and becomes part of the family data when Claude has checked it (/kintree:inputs).'),
-      el('p', {}, '“Privacy” at the top hides the details of living people, for when you show the tree to someone or take a picture of it.'),
+      el('p', {}, '“Privacy” at the top hides the details of living people, for when you show the tree to someone, take a picture of it or print it. Printing (the print function of the browser) puts the tree as it is drawn now on paper.'),
+      el('p', { class: 'sub' }, 'With the keyboard: Tab moves from person to person, Enter opens a person, C puts them in the centre, Esc leads back from this panel to the tree.'),
       el('h3', {}, 'Legend'));
     const l = el('ul', { class: 'legend' });
     for (const k of [...statusOrder, UNCERTAIN]) l.append(el('li', {}, badge(k), ' ', (statusDef(k) || {}).description || ''));
@@ -1202,7 +1284,7 @@
       s.append(el('h2', {}, name));
       for (const q of g) s.append(questionPanel(q, 'page'));
     }
-    if (!shown.length) s.append(el('p', { class: 'none' }, 'No questions in this selection.'));
+    if (!shown.length) s.append(el('p', { class: 'none' }, Z.model.questions.length ? 'No questions in this selection.' : 'No questions yet. When something in the research is unclear, Claude puts a question for the family here.'));
     f.append(s);
   }
 
@@ -1217,12 +1299,12 @@
       if (!g.length) continue;
       s.append(el('h2', {}, `${title} (${g.length})`));
       for (const p of g) {
-        s.append(el('div', { class: 'person-row', 'data-id': p.id, role: 'button', tabindex: '0', on: { click: () => select(p.id, false), keydown: (e) => { if (e.key === 'Enter') select(p.id, false); } } },
+        s.append(el('div', { class: 'person-row', 'data-id': p.id, role: 'button', tabindex: '0', on: { click: () => select(p.id, false), keydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(p.id, false); } } } },
           el('span', { class: 'n' }, shownName(p)), el('span', { class: 'd' }, [relationLabel(p), bornAs(p), lifeLine(p), sideLine(p)].filter(Boolean).join(' · ')),
           badge(p.status), !hidden(p) && p.name.uncertain ? badge(UNCERTAIN) : null, livingTag(p) ? el('span', { class: 'tag' }, livingTag(p)) : null));
       }
     }
-    if (!shown.length) s.append(el('p', { class: 'none' }, 'No person matches the search and filters.'));
+    if (!shown.length) s.append(el('p', { class: 'none' }, Z.model.persons.length ? 'No person matches the search and filters.' : 'No persons yet.'));
     f.append(s);
   }
 
@@ -1322,17 +1404,28 @@
   // ---------- search, theme, privacy, start ----------
   function setupSearch() {
     const input = $('search'), results = $('results');
+    let active = -1; // the result picked with the arrow keys
+    const options = () => [...results.querySelectorAll('[role="option"]')];
+    const unfold = (on) => { results.hidden = !on; input.setAttribute('aria-expanded', String(on)); if (!on) pick(-1); };
+    const pick = (i) => {
+      const o = options();
+      active = i < 0 || !o.length ? -1 : i % o.length;
+      o.forEach((x, n) => x.setAttribute('aria-selected', String(n === active)));
+      if (active < 0) { input.removeAttribute('aria-activedescendant'); return; }
+      input.setAttribute('aria-activedescendant', o[active].id);
+      o[active].scrollIntoView({ block: 'nearest' });
+    };
     const show = () => {
       const q = norm(input.value.trim());
       Z.search = input.value;
       clear(results);
       if (q && Z.model) {
         const hits = Z.model.persons.filter((p) => searchHits(p, q)).slice(0, 12);
-        for (const p of hits) results.append(el('li', { role: 'option', 'data-id': p.id, on: { mousedown: (e) => { e.preventDefault(); results.hidden = true; found(p.id); } } },
-          shownName(p), ' ', el('small', {}, [relationLabel(p), bornAs(p), lifeLine(p)].filter(Boolean).join(' · '))));
-        if (!hits.length) results.append(el('li', {}, el('small', {}, 'no match')));
-        results.hidden = false;
-      } else results.hidden = true;
+        hits.forEach((p, i) => results.append(el('li', { role: 'option', id: 'result-' + i, 'data-id': p.id, 'aria-selected': 'false', on: { mousedown: (e) => { e.preventDefault(); unfold(false); found(p.id); } } },
+          shownName(p), ' ', el('small', {}, [relationLabel(p), bornAs(p), lifeLine(p)].filter(Boolean).join(' · ')))));
+        if (!hits.length) results.append(el('li', { role: 'presentation' }, el('small', { role: 'status' }, 'Nobody found with this name.')));
+        unfold(true);
+      } else unfold(false);
       if (Z.model) drawArea();
     };
     const onChart = (id) => nodes.some((n) => n.id === id);
@@ -1345,14 +1438,19 @@
       select(id, true);
     };
     input.addEventListener('input', show);
-    input.addEventListener('focus', () => { if (input.value.trim()) results.hidden = false; });
-    input.addEventListener('blur', () => { results.hidden = true; });
+    input.addEventListener('focus', () => { if (input.value.trim()) unfold(true); });
+    input.addEventListener('blur', () => unfold(false));
     input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && Z.model) {
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && options().length) {
+        e.preventDefault();
+        if (results.hidden) unfold(true);
+        pick(e.key === 'ArrowDown' ? active + 1 : (active < 0 ? options().length : active) - 1 + options().length);
+      } else if (e.key === 'Enter' && Z.model) {
         const q = norm(input.value.trim());
-        const p = q && Z.model.persons.find((x) => searchHits(x, q));
-        if (p) { results.hidden = true; found(p.id); }
-      } else if (e.key === 'Escape') { input.value = ''; show(); }
+        const chosen = active >= 0 ? options()[active].dataset.id : null;
+        const p = chosen ? P[chosen] : q && Z.model.persons.find((x) => searchHits(x, q));
+        if (p) { unfold(false); found(p.id); }
+      } else if (e.key === 'Escape') { e.stopPropagation(); input.value = ''; show(); }
     });
   }
   function setupTheme() {
@@ -1373,6 +1471,21 @@
       if (Z.model) drawAll();
     });
   }
+
+  // Esc closes the detail panel (a narrow screen) and leads back to the person in the tree or the list.
+  document.addEventListener('keydown', (e) => {
+    const d = $('detail');
+    if (e.key === 'Escape' && (d.contains(document.activeElement) || (narrow.matches && d.classList.contains('open')))) closeDetail();
+  });
+  // Printing: the tree is scaled to the width of a landscape page and runs on over as many pages as it is tall.
+  const PRINT_WIDTH = 960;
+  window.addEventListener('beforeprint', () => {
+    if (!world || !canvas || Z.tab !== 'tree') return;
+    const k = Math.min(1, PRINT_WIDTH / bounds.width);
+    world.style.transform = 'none';
+    world.style.zoom = k; // unlike a transform this also shrinks the space the chart takes, so no empty pages follow
+  });
+  window.addEventListener('afterprint', () => { if (world) { world.style.zoom = ''; applyView(); } });
 
   setupTheme();
   setupPrivacy();

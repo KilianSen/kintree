@@ -26,7 +26,8 @@ libraries, no network calls and no telemetry.
   folds them (off / siblings / all; a small family starts fully open, a large tree with the families of
   the siblings folded). One tap on any card makes that person the centre. Second marriages and
   half-siblings have their place, and a person reached by two paths is shown once.
-  Detail panel, name search, filters by lineage and status, light and dark theme, usable on a phone.
+  Detail panel, name search, filters by lineage and status, light and dark theme, usable on a phone and
+  with the keyboard, and printable from the browser (the tree as it is drawn, scaled to a landscape page).
 - **Lines that meet.** When two branches share an ancestor, that ancestor is one record. When you discover
   that two records are the same person, a guarded merge combines them without losing a fact or a citation –
   and another kintree file, say a cousin's, can be imported and joined person by person.

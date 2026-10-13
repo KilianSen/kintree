@@ -69,6 +69,16 @@ function strike(ip) {
   strikes.set(ip, s);
 }
 
+// Version and project page of the plugin, for the link in the view. Taken from the plugin manifest, so a
+// fork points to its own repository.
+const ABOUT = (() => {
+  try {
+    const p = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '.claude-plugin', 'plugin.json'), 'utf8'));
+    const url = typeof p.repository === 'string' && p.repository.startsWith('https://') ? p.repository : null;
+    return { name: String(p.name || 'kintree'), version: typeof p.version === 'string' ? p.version : null, repository: url };
+  } catch { return { name: 'kintree', version: null, repository: null }; }
+})();
+
 // Fixed list – a path is never built from the request.
 const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'],
@@ -203,7 +213,7 @@ async function handle(req, res) {
     if (route === '/api/data') {
       let model;
       try { model = readModel(); } catch (e) { return fail(res, 500, 'data/kintree.json is missing or not valid JSON: ' + e.message); }
-      return send(res, 200, { model, inputs: readInputs() });
+      return send(res, 200, { model, inputs: readInputs(), about: ABOUT });
     }
     return fail(res, 404, 'Not found');
   }
