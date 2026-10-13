@@ -1,0 +1,21 @@
+{
+  "meta": {
+    "title": "Family tree",
+    "format": "kintree",
+    "schema": 1,
+    "updated": "",
+    "root": null,
+    "notice": "This project may contain living people: keep the data on this computer and do not publish it.",
+    "notes": [],
+    "notesState": {}
+  },
+  "lineages": [],
+  "sources": [],
+  "persons": [],
+  "marriages": [],
+  "relationships": [],
+  "candidates": [],
+  "questions": [],
+  "hints": [],
+  "sections": []
+}

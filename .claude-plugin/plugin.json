@@ -1,0 +1,12 @@
+{
+  "name": "kintree",
+  "version": "0.2.0",
+  "description": "Family-history research with Claude Code: an interactive tree of the whole family in the browser – ancestors, siblings, partners, children – with questions for the family, hints, and a structured data model with a status and a citation for every fact. All data stays in your project folder.",
+  "author": {
+    "name": "KilianSen"
+  },
+  "homepage": "https://github.com/KilianSen/kintree",
+  "repository": "https://github.com/KilianSen/kintree",
+  "license": "MIT",
+  "keywords": ["genealogy", "family-history", "family-tree", "ancestry", "research"]
+}

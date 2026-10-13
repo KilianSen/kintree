@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Family tree</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1 id="title">Family tree</h1>
+  <div class="search">
+    <input id="search" type="search" placeholder="Search a name …" autocomplete="off" aria-label="Search a person">
+    <ul id="results" class="results" hidden></ul>
+  </div>
+  <div class="top-buttons">
+    <button id="privacy" type="button" aria-pressed="false" title="Hide the details of living people, for showing the tree to others">Privacy: off</button>
+    <button id="reload" type="button" title="Reload the data">Reload</button>
+    <button id="theme" type="button" title="Switch between light and dark">Light/dark</button>
+  </div>
+</header>
+<nav class="tabs" id="tabs" aria-label="Views"></nav>
+<div class="filter" id="filter"></div>
+<main class="main" id="main">
+  <section class="area" id="area"></section>
+  <aside class="detail" id="detail" aria-live="polite"></aside>
+</main>
+<div class="toast" id="toast" role="status" hidden></div>
+<noscript>This view needs JavaScript.</noscript>
+<script src="app.js"></script>
+</body>
+</html>

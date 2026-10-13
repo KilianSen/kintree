@@ -1,0 +1,275 @@
+{
+  "meta": {
+    "title": "Marlowe–Fenwick family (sample)",
+    "format": "kintree",
+    "schema": 1,
+    "updated": "",
+    "root": "nora-marlowe",
+    "notice": "Invented sample family for trying out kintree – every name, place and citation is made up. A real project contains living people: keep the data on this computer and do not publish it.",
+    "notes": ["data/notes/overview.md"],
+    "notesState": {}
+  },
+  "lineages": [
+    { "id": "marlowe", "name": "Marlowe", "notes": "data/notes/marlowe.md" },
+    { "id": "fenwick", "name": "Fenwick", "notes": "data/notes/fenwick.md" }
+  ],
+  "sources": [
+    { "id": "larkmere-pr", "short": "Larkmere PR", "title": "Larkmere parish registers (invented)", "url": null, "note": "Baptisms, marriages and burials. Cited by volume, page and entry number." },
+    { "id": "larkmere-civil", "short": "Larkmere civil register", "title": "Larkmere civil register of births, marriages and deaths (invented)", "url": null, "note": "Cited by year and entry number." },
+    { "id": "eldbury-census", "short": "Census 1911, Eldbury", "title": "Census 1911, Eldbury district (invented)", "url": null, "note": "Cited by schedule number." },
+    { "id": "eldbury-courier", "short": "Eldbury Courier", "title": "Eldbury Courier, local newspaper (invented)", "url": null, "note": "Obituaries; cited by date and page, with the date they were read." }
+  ],
+  "persons": [
+    {
+      "id": "nora-marlowe",
+      "name": { "display": "Nora Marlowe", "given": "Nora", "surname": "Marlowe", "birthName": null },
+      "sex": "f", "lineages": ["marlowe", "fenwick"], "living": true, "status": "family",
+      "birth": { "value": "1988", "status": "family", "citation": "Family statement (Nora, 2026-03-02)" },
+      "father": { "id": "david-marlowe", "status": "family", "citation": "Family statement (Nora, 2026-03-02)" },
+      "mother": { "id": "ellen-fenwick", "status": "family", "citation": "Family statement (Nora, 2026-03-02)" }
+    },
+    {
+      "id": "ben-marlowe",
+      "name": { "display": "Ben Marlowe", "given": "Ben", "surname": "Marlowe", "birthName": null },
+      "sex": "m", "lineages": ["marlowe", "fenwick"], "living": true, "status": "family",
+      "birth": { "value": "1991", "status": "family", "citation": "Family statement (Nora, 2026-03-02)" },
+      "father": { "id": "david-marlowe", "status": "family", "citation": "Family statement (Nora, 2026-03-02)" },
+      "mother": { "id": "ellen-fenwick", "status": "family", "citation": "Family statement (Nora, 2026-03-02)" }
+    },
+    {
+      "id": "jonas-lind",
+      "name": { "display": "Jonas Lind", "given": "Jonas", "surname": "Lind", "birthName": null },
+      "sex": "m", "lineages": [], "living": true, "status": "family"
+    },
+    {
+      "id": "mia-2018",
+      "name": { "display": "Mia", "given": "Mia" },
+      "sex": "f", "lineages": ["marlowe", "fenwick"], "living": true, "status": "family",
+      "birth": { "value": "2018", "status": "family", "citation": "Family statement (Nora, 2026-03-02)" },
+      "father": { "id": "jonas-lind", "status": "family", "citation": "Family statement (Nora, 2026-03-02)" },
+      "mother": { "id": "nora-marlowe", "status": "family", "citation": "Family statement (Nora, 2026-03-02)" }
+    },
+    {
+      "id": "leo-2021",
+      "name": { "display": "Leo", "given": "Leo" },
+      "sex": "m", "lineages": ["marlowe", "fenwick"], "living": true, "status": "family",
+      "birth": { "value": "2021", "status": "family", "citation": "Family statement (Nora, 2026-03-02)" },
+      "father": { "id": "jonas-lind", "status": "family", "citation": "Family statement (Nora, 2026-03-02)" },
+      "mother": { "id": "nora-marlowe", "status": "family", "citation": "Family statement (Nora, 2026-03-02)" }
+    },
+    {
+      "id": "david-marlowe",
+      "name": { "display": "David Marlowe", "given": "David", "surname": "Marlowe", "birthName": null },
+      "sex": "m", "lineages": ["marlowe"], "living": true, "status": "family",
+      "father": { "id": "thomas-marlowe-1931", "status": "family", "citation": "Family statement (David, 2026-03-02)" },
+      "mother": { "id": "ruth-ashby", "status": "family", "citation": "Family statement (David, 2026-03-02)" }
+    },
+    {
+      "id": "ellen-fenwick",
+      "name": { "display": "Ellen Marlowe", "given": "Ellen", "surname": "Marlowe", "birthName": "Fenwick" },
+      "sex": "f", "lineages": ["fenwick"], "living": true, "status": "family",
+      "father": { "id": "harold-fenwick", "status": "family", "citation": "Family statement (Ellen, 2026-03-02)" },
+      "mother": { "id": "margaret-doyle", "status": "family", "citation": "Family statement (Ellen, 2026-03-02)" }
+    },
+    {
+      "id": "helen-marlowe",
+      "name": { "display": "Helen Novak", "given": "Helen", "surname": "Novak", "birthName": "Marlowe" },
+      "sex": "f", "lineages": ["marlowe"], "living": true, "status": "family",
+      "birth": { "value": "1962", "status": "family", "citation": "Family statement (David, 2026-03-02)" },
+      "father": { "id": "thomas-marlowe-1931", "status": "family", "citation": "Family statement (David, 2026-03-02)" },
+      "mother": { "id": "ruth-ashby", "status": "family", "citation": "Family statement (David, 2026-03-02)" }
+    },
+    {
+      "id": "peter-novak",
+      "name": { "display": "Peter Novak", "given": "Peter", "surname": "Novak", "birthName": null },
+      "sex": "m", "lineages": [], "living": null, "status": "family"
+    },
+    {
+      "id": "anna-novak",
+      "name": { "display": "Anna Novak", "given": "Anna", "surname": "Novak", "birthName": null },
+      "sex": "f", "lineages": ["marlowe"], "living": true, "status": "family",
+      "birth": { "value": "1990", "status": "family", "citation": "Family statement (David, 2026-03-02)" },
+      "father": { "id": "peter-novak", "status": "family", "citation": "Family statement (David, 2026-03-02)" },
+      "mother": { "id": "helen-marlowe", "status": "family", "citation": "Family statement (David, 2026-03-02)" }
+    },
+    {
+      "id": "thomas-marlowe-1931",
+      "name": { "display": "Thomas Marlowe", "given": "Thomas", "surname": "Marlowe", "birthName": null },
+      "sex": "m", "lineages": ["marlowe"], "living": false, "status": "documented",
+      "birth": { "value": "14 Mar 1931", "place": "Larkmere", "status": "documented", "citation": "Larkmere civil register, births 1931, entry no. 47" },
+      "death": { "value": "2 Nov 2004", "status": "family", "citation": "Gravestone, Larkmere churchyard, row C" },
+      "occupation": { "value": "Miller", "status": "family", "citation": "Family statement (David, 2026-03-02), answer to question M2" },
+      "father": { "id": "edwin-marlowe-1898", "status": "documented", "citation": "Larkmere civil register, births 1931, entry no. 47" },
+      "mother": { "id": "clara-pike", "status": "documented", "citation": "Larkmere civil register, births 1931, entry no. 47" }
+    },
+    {
+      "id": "ruth-ashby",
+      "name": { "display": "Ruth Ashby", "given": "Ruth", "surname": "Marlowe", "birthName": "Ashby" },
+      "sex": "f", "lineages": ["marlowe"], "living": false, "status": "family",
+      "birth": { "value": "1934", "status": "family", "citation": "Gravestone, Larkmere churchyard, row C" },
+      "death": { "value": "2011", "status": "family", "citation": "Gravestone, Larkmere churchyard, row C" },
+      "facts": [
+        { "type": "Origin", "value": "Said to have come from \"up the valley\"", "status": "family", "citation": "Family statement (David, 2026-03-02)", "note": "No place name known – see question M1." }
+      ]
+    },
+    {
+      "id": "edwin-marlowe-1898",
+      "name": { "display": "Edwin Marlowe", "given": "Edwin", "surname": "Marlowe", "birthName": null },
+      "sex": "m", "lineages": ["marlowe"], "living": false, "status": "documented",
+      "birth": { "value": "3 Jun 1898", "place": "Larkmere", "status": "documented", "citation": "Larkmere PR, baptisms 1890–1910, p. 62, no. 18", "note": "Baptised 5 Jun 1898." },
+      "death": { "value": "about 1960", "status": "inferred", "citation": "Inferred: listed in the Larkmere electoral roll of 1958, called \"my late father\" in a letter of his son dated 1962" },
+      "occupation": { "value": "Mill hand", "status": "documented", "citation": "Larkmere PR, marriages 1920–1940, p. 31, no. 9" },
+      "alias": { "value": "Mill Edwin", "status": "family", "citation": "Family statement (David, 2026-03-02)" },
+      "father": { "id": "josiah-marlowe", "status": "documented", "citation": "Larkmere PR, baptisms 1890–1910, p. 62, no. 18 (\"son of Josiah Marlowe, miller, and Martha née Quill\")" },
+      "mother": { "id": "martha-quill", "status": "documented", "citation": "Larkmere PR, baptisms 1890–1910, p. 62, no. 18 (\"son of Josiah Marlowe, miller, and Martha née Quill\")" }
+    },
+    {
+      "id": "clara-pike",
+      "name": { "display": "Clara Pike", "given": "Clara", "surname": "Marlowe", "birthName": "Pike", "uncertain": true, "variants": ["Pike", "Pyke"] },
+      "sex": "f", "lineages": ["marlowe"], "living": false, "status": "documented",
+      "birth": { "value": "about 1902", "status": "inferred", "citation": "Inferred from \"aged 29\" in Larkmere civil register, births 1931, entry no. 47" }
+    },
+    {
+      "id": "josiah-marlowe",
+      "name": { "display": "Josiah Marlowe", "given": "Josiah", "surname": "Marlowe", "birthName": null },
+      "sex": "m", "lineages": ["marlowe", "fenwick"], "living": false, "status": "index",
+      "death": { "value": "1921", "status": "index", "citation": "Larkmere PR, index of burials 1900–1930, letter M – the entry itself has not been read" },
+      "occupation": { "value": "Miller", "status": "documented", "citation": "Larkmere PR, baptisms 1890–1910, p. 62, no. 18" }
+    },
+    {
+      "id": "martha-quill",
+      "name": { "display": "Martha Quill", "given": "Martha", "surname": "Marlowe", "birthName": "Quill" },
+      "sex": "f", "lineages": ["marlowe", "fenwick"], "living": false, "status": "documented",
+      "facts": [
+        { "type": "Named as mother", "value": "\"Martha née Quill\"", "status": "documented", "citation": "Larkmere PR, baptisms 1890–1910, p. 62, no. 18" }
+      ]
+    },
+    {
+      "id": "agnes-hollis",
+      "name": { "display": "Agnes Hollis", "given": "Agnes", "surname": "Marlowe", "birthName": "Hollis" },
+      "sex": "f", "lineages": ["marlowe"], "living": false, "status": "index"
+    },
+    {
+      "id": "walter-marlowe-1934",
+      "name": { "display": "Walter Marlowe", "given": "Walter", "surname": "Marlowe", "birthName": null },
+      "sex": "m", "lineages": ["marlowe"], "living": false, "status": "index",
+      "birth": { "value": "1934", "status": "index", "citation": "Larkmere civil register, index of births 1930–1939 – the entry itself has not been read" },
+      "death": { "value": "1936", "status": "index", "citation": "Larkmere PR, index of burials 1931–1950, letter M – the entry itself has not been read" },
+      "father": { "id": "edwin-marlowe-1898", "status": "index", "citation": "Larkmere civil register, index of births 1930–1939 (\"Marlowe, Walter, son of Edwin\")" }
+    },
+    {
+      "id": "dorothy-marlowe-1947",
+      "name": { "display": "Dorothy Marlowe", "given": "Dorothy", "surname": "Marlowe", "birthName": null },
+      "sex": "f", "lineages": ["marlowe"], "living": null, "status": "family",
+      "birth": { "value": "1947", "status": "family", "citation": "Family statement (David, 2026-03-02): his father's much younger half-sister" },
+      "father": { "id": "edwin-marlowe-1898", "status": "family", "citation": "Family statement (David, 2026-03-02)" },
+      "mother": { "id": "agnes-hollis", "status": "family", "citation": "Family statement (David, 2026-03-02)" }
+    },
+    {
+      "id": "harold-fenwick",
+      "name": { "display": "Harold Fenwick", "given": "Harold", "surname": "Fenwick", "birthName": null },
+      "sex": "m", "lineages": ["fenwick"], "living": false, "status": "obituary",
+      "birth": { "value": "9 Sep 1929", "place": "Eldbury", "status": "obituary", "citation": "Obituary, Eldbury Courier, 14 Feb 1998, p. 12 (read 2026-02-20)" },
+      "death": { "value": "11 Feb 1998", "status": "obituary", "citation": "Obituary, Eldbury Courier, 14 Feb 1998, p. 12 (read 2026-02-20)" },
+      "occupation": { "value": "Railway clerk", "status": "family", "citation": "Family statement (Ellen, 2026-03-02)" }
+    },
+    {
+      "id": "margaret-doyle",
+      "name": { "display": "Margaret Doyle", "given": "Margaret", "surname": "Fenwick", "birthName": "Doyle" },
+      "sex": "f", "lineages": ["fenwick"], "living": false, "status": "family",
+      "birth": { "value": "about 1932", "status": "inferred", "citation": "Inferred from \"in her 84th year\" on the gravestone, Eldbury cemetery" },
+      "death": { "value": "2015", "status": "family", "citation": "Gravestone, Eldbury cemetery" },
+      "father": { "id": "patrick-doyle", "status": "family", "citation": "Family statement (Ellen, 2026-03-02)" },
+      "mother": { "id": "hannah-marlowe", "status": "family", "citation": "Family statement (Ellen, 2026-03-02)" }
+    },
+    {
+      "id": "patrick-doyle",
+      "name": { "display": "Patrick Doyle", "given": "Patrick", "surname": "Doyle", "birthName": null },
+      "sex": "m", "lineages": ["fenwick"], "living": false, "status": "family"
+    },
+    {
+      "id": "hannah-marlowe",
+      "name": { "display": "Hannah Doyle", "given": "Hannah", "surname": "Doyle", "birthName": "Marlowe" },
+      "sex": "f", "lineages": ["marlowe", "fenwick"], "living": false, "status": "family",
+      "birth": { "value": "about 1901", "status": "family", "citation": "Family statement (Ellen, 2026-03-02)" },
+      "father": { "id": "josiah-marlowe", "status": "family", "citation": "Family statement (Ellen, 2026-03-02): her grandmother was a sister of \"Mill Edwin\" from Larkmere", "note": "Not documented yet – the two lines meet here." },
+      "mother": { "id": "martha-quill", "status": "family", "citation": "Family statement (Ellen, 2026-03-02): her grandmother was a sister of \"Mill Edwin\" from Larkmere", "note": "Not documented yet – the two lines meet here." }
+    },
+    {
+      "id": "ivy-fenwick",
+      "name": { "display": "Ivy Fenwick", "given": "Ivy", "surname": "Fenwick", "birthName": null },
+      "sex": "f", "lineages": ["fenwick"], "living": null, "status": "family"
+    },
+    {
+      "id": "ctx-samuel-fenwick",
+      "name": { "display": "Samuel Fenwick", "given": "Samuel", "surname": "Fenwick", "birthName": null },
+      "sex": "m", "lineages": ["fenwick"], "role": "context", "living": false, "status": "documented",
+      "occupation": { "value": "Platelayer", "status": "documented", "citation": "Census 1911, Eldbury district, schedule 212" }
+    },
+    {
+      "id": "ctx-george-fenwick-1895",
+      "name": { "display": "George Fenwick", "given": "George", "surname": "Fenwick", "birthName": null },
+      "sex": "m", "lineages": ["fenwick"], "role": "context", "living": false, "status": "documented",
+      "birth": { "value": "about 1895", "status": "inferred", "citation": "Inferred from \"aged 16\" in Census 1911, Eldbury district, schedule 212" },
+      "occupation": { "value": "Signalman's apprentice", "status": "documented", "citation": "Census 1911, Eldbury district, schedule 212" },
+      "father": { "id": "ctx-samuel-fenwick", "status": "documented", "citation": "Census 1911, Eldbury district, schedule 212 (\"son\")" }
+    },
+    {
+      "id": "ctx-albert-fenwick-1901",
+      "name": { "display": "Albert Fenwick", "given": "Albert", "surname": "Fenwick", "birthName": null },
+      "sex": "m", "lineages": ["fenwick"], "role": "context", "living": false, "status": "documented",
+      "birth": { "value": "about 1901", "status": "inferred", "citation": "Inferred from \"aged 10\" in Census 1911, Eldbury district, schedule 340" },
+      "facts": [
+        { "type": "Census", "value": "Nephew in the household of a grocer, Eldbury", "status": "documented", "citation": "Census 1911, Eldbury district, schedule 340" }
+      ]
+    }
+  ],
+  "marriages": [
+    { "id": "m-nora-jonas", "type": "partnership", "partners": ["nora-marlowe", "jonas-lind"], "order": {}, "date": null, "place": null, "status": "family", "citation": "Family statement (Nora, 2026-03-02)", "note": null },
+    { "id": "m-david-ellen", "partners": ["david-marlowe", "ellen-fenwick"], "order": {}, "date": "1985", "place": null, "status": "family", "citation": "Family statement (Ellen, 2026-03-02)", "note": null },
+    { "id": "m-helen-peter", "partners": ["helen-marlowe", "peter-novak"], "order": {}, "date": "1988", "place": null, "status": "family", "citation": "Family statement (David, 2026-03-02)", "note": null },
+    { "id": "m-thomas-ruth", "partners": ["thomas-marlowe-1931", "ruth-ashby"], "order": {}, "date": "1957", "place": null, "status": "family", "citation": "Family statement (David, 2026-03-02)", "note": null },
+    { "id": "m-edwin-clara", "partners": ["edwin-marlowe-1898", "clara-pike"], "order": { "edwin-marlowe-1898": 1 }, "date": "12 Oct 1929", "place": "Larkmere", "status": "documented", "uncertain": true, "citation": "Larkmere PR, marriages 1920–1940, p. 31, no. 9", "note": "The bride's surname is hard to read: Pike or Pyke." },
+    { "id": "m-edwin-agnes", "partners": ["edwin-marlowe-1898", "agnes-hollis"], "order": { "edwin-marlowe-1898": 2 }, "date": "1946", "place": null, "status": "index", "citation": "Larkmere civil register, index of marriages 1940–1949 – the entry itself has not been read", "note": null },
+    { "id": "m-josiah-martha", "partners": ["josiah-marlowe", "martha-quill"], "order": {}, "date": null, "place": null, "status": "inferred", "citation": "Inferred from the baptism entry of their son, Larkmere PR, baptisms 1890–1910, p. 62, no. 18", "note": null },
+    { "id": "m-patrick-hannah", "partners": ["patrick-doyle", "hannah-marlowe"], "order": {}, "date": "about 1930", "place": null, "status": "family", "citation": "Family statement (Ellen, 2026-03-02)", "note": null },
+    { "id": "m-harold-margaret", "partners": ["harold-fenwick", "margaret-doyle"], "order": {}, "date": "about 1955", "place": null, "status": "inferred", "citation": "Inferred from \"married for 43 years\" in the obituary, Eldbury Courier, 14 Feb 1998, p. 12", "note": null }
+  ],
+  "relationships": [
+    { "id": "rel-harold-ivy", "type": "siblings", "persons": ["harold-fenwick", "ivy-fenwick"], "status": "family", "citation": "Family statement (Ellen, 2026-03-02)", "note": "Their parents are not in the model yet." }
+  ],
+  "candidates": [
+    {
+      "id": "cand-father-harold",
+      "for": ["harold-fenwick"],
+      "role": "father",
+      "title": "Who was Harold Fenwick's father?",
+      "text": "Two Fenwick men of the right age lived in Eldbury. Neither is documented as Harold's father. They stay candidates until a record or the family settles it.",
+      "citation": "Census 1911, Eldbury district, schedules 212 and 340",
+      "persons": [
+        { "id": "ctx-george-fenwick-1895", "assessment": "candidate", "text": "Railway family, like Harold's later occupation." },
+        { "id": "ctx-albert-fenwick-1901", "assessment": "less likely", "text": "No link to the railway known." }
+      ],
+      "others": ["The Fenwick households of the neighbouring district have not been checked yet."]
+    }
+  ],
+  "questions": [
+    { "id": "F1", "lineage": "fenwick", "text": "What was the first name of Harold Fenwick's father?", "reason": "There are two candidates, George and Albert. A name from the family would show which household to follow.", "persons": ["harold-fenwick"], "status": "open", "origin": "data/notes/fenwick.md, Questions for the family, no. 1", "answers": [] },
+    { "id": "F2", "lineage": "fenwick", "text": "Does anyone still have letters or an address book from Ivy Fenwick?", "reason": "They could name the parents of Harold and Ivy.", "persons": ["ivy-fenwick"], "status": "open", "origin": "data/notes/fenwick.md, Questions for the family, no. 2", "answers": [] },
+    { "id": "M1", "lineage": "marlowe", "text": "Where did Ruth Ashby grow up?", "reason": "Without a place there is no register to search for her birth.", "persons": ["ruth-ashby"], "status": "open", "origin": "data/notes/marlowe.md, Questions for the family, no. 1", "answers": [] },
+    { "id": "M2", "lineage": "marlowe", "text": "What was Thomas Marlowe's occupation?", "reason": "Helps to tell him apart from others of the same name.", "persons": ["thomas-marlowe-1931"], "status": "answered", "origin": "data/notes/marlowe.md, Questions for the family, no. 2",
+      "answers": [
+        { "text": "He was the miller at the water mill at the lower end of Larkmere until it closed.", "from": "David", "date": "2026-03-02", "source": "Family", "effect": "Occupation \"Miller\" entered for thomas-marlowe-1931 (family)." }
+      ] }
+  ],
+  "hints": [
+    { "id": "H-0001", "person": "thomas-marlowe-1931", "lineage": "marlowe", "text": "There is a box of photographs from the mill in the attic, some with names written on the back.", "from": "David", "date": "2026-03-02", "source": "Family", "origin": "Chat", "status": "new" }
+  ],
+  "sections": [
+    { "id": "overview-state", "lineage": null, "file": "data/notes/overview.md", "heading": "State of research", "title": "State of research", "text": "" },
+    { "id": "marlowe-sources", "lineage": "marlowe", "file": "data/notes/marlowe.md", "heading": "Sources", "title": "Sources (Marlowe)", "text": "" },
+    { "id": "marlowe-open", "lineage": "marlowe", "file": "data/notes/marlowe.md", "heading": "Open", "title": "Open (Marlowe)", "text": "" },
+    { "id": "fenwick-context", "lineage": "fenwick", "file": "data/notes/fenwick.md", "heading": "Candidates and context", "title": "Candidates and context (Fenwick)", "text": "" },
+    { "id": "fenwick-open", "lineage": "fenwick", "file": "data/notes/fenwick.md", "heading": "Open", "title": "Open (Fenwick)", "text": "" }
+  ]
+}

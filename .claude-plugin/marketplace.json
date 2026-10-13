@@ -1,0 +1,14 @@
+{
+  "name": "kintree",
+  "description": "kintree – family-history research with Claude Code, with a local family tree view.",
+  "owner": {
+    "name": "KilianSen"
+  },
+  "plugins": [
+    {
+      "name": "kintree",
+      "source": "./",
+      "description": "Family-history research: local family tree view in the browser, questions and hints from the family, structured data model with status and citation for every fact."
+    }
+  ]
+}

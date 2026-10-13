@@ -1,0 +1,12 @@
+# Family data never belongs in this repository.
+# A project's data folder (model, inputs from relatives, backups, notes) is ignored,
+# so that using a clone as your project folder cannot commit it by accident.
+/data/
+
+# Local Claude Code settings
+/.claude/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+*.swp
