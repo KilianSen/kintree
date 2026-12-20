@@ -64,7 +64,7 @@ To try it without installing, clone the repository and start Claude Code with `c
 Make an empty folder for your research, start Claude Code in it, and run:
 
 ```
-/kintree:init
+/kintree:init empty
 /kintree:view
 ```
 
@@ -77,6 +77,13 @@ relative – then run `/kintree:inputs` and watch Claude merge it.
 When you are ready for your own family, move the sample `data/` folder away and run `/kintree:init empty`.
 Claude then asks once for you, your parents, siblings, partner, children and grandparents – answer in one
 message, as far as you know – shows what it will enter, and enters it after one confirmation.
+
+### Germany Starter Guide
+In Germany the Catholic Church has recorded a lot of data about birth deaths etc. with a lot available online.
+Using Claude in Chrome its very easy to responsibly search online book archives of those. Some ideas for searching are
+- Kiening
+- Matricular
+- Local Archives
 
 ## Commands
 
